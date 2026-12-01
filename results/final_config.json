@@ -1,0 +1,21 @@
+{
+  "regressor": "SVR (RBF)",
+  "regressor_params": {
+    "model__C": 0.3,
+    "model__epsilon": 0.01,
+    "model__gamma": 0.01
+  },
+  "classifier": "Gradient boosting",
+  "classifier_params": {
+    "model__l2_regularization": 1.0,
+    "model__learning_rate": 0.08,
+    "model__max_leaf_nodes": 20,
+    "model__min_samples_leaf": 10
+  },
+  "calibration": "isotonic, 5-fold",
+  "cost_ratio": 3,
+  "threshold": 0.25,
+  "at_risk_cutoff": 0.6734,
+  "n_train": 1389,
+  "n_test": 348
+}

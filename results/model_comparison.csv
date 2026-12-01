@@ -1,0 +1,12 @@
+task,model,MAE mean,MAE std,RMSE mean,RMSE std,R2 mean,R2 std,best params,ROC-AUC mean,ROC-AUC std,Avg precision mean,Avg precision std,F1 mean,F1 std,Precision mean,Precision std,Recall mean,Recall std
+regression,Ridge,0.0609,0.0025,0.0879,0.0056,0.5898,0.0261,"{""model__alpha"": 31.622776601683793}",,,,,,,,,,
+regression,Lasso,0.0611,0.0027,0.0883,0.0061,0.5864,0.0231,"{""model__alpha"": 0.00031622776601683794}",,,,,,,,,,
+regression,SVR (RBF),0.0567,0.0032,0.0865,0.0079,0.6042,0.0321,"{""model__C"": 0.3, ""model__epsilon"": 0.01, ""model__gamma"": 0.01}",,,,,,,,,,
+regression,Random forest,0.0581,0.003,0.0857,0.0078,0.6111,0.0339,"{""model__max_features"": 0.6, ""model__min_samples_leaf"": 1}",,,,,,,,,,
+regression,Gradient boosting,0.0588,0.0028,0.0871,0.0072,0.5968,0.0454,"{""model__l2_regularization"": 0.0, ""model__learning_rate"": 0.03, ""model__max_leaf_nodes"": 20, ""model__min_samples_leaf"": 10}",,,,,,,,,,
+regression,MLP,0.0715,0.0065,0.105,0.0099,0.4131,0.0828,"{""model__alpha"": 0.1, ""model__hidden_layer_sizes"": [64, 32]}",,,,,,,,,,
+classification,Logistic regression,,,,,,,"{""model__C"": 0.31622776601683794}",0.8954,0.0133,0.7077,0.0513,0.6311,0.0454,0.7155,0.0445,0.5689,0.0683
+classification,SVM (RBF),,,,,,,"{""model__C"": 3, ""model__gamma"": 0.01}",0.8983,0.0136,0.731,0.0477,0.6596,0.0464,0.7078,0.0458,0.6186,0.0531
+classification,Random forest,,,,,,,"{""model__max_features"": 0.33, ""model__min_samples_leaf"": 3}",0.9022,0.015,0.7335,0.045,0.6639,0.0463,0.7309,0.0489,0.6101,0.0554
+classification,Gradient boosting,,,,,,,"{""model__l2_regularization"": 1.0, ""model__learning_rate"": 0.08, ""model__max_leaf_nodes"": 20, ""model__min_samples_leaf"": 10}",0.9039,0.011,0.7345,0.0432,0.6763,0.0335,0.714,0.0348,0.6436,0.0421
+classification,MLP,,,,,,,"{""model__alpha"": 0.1, ""model__hidden_layer_sizes"": [32]}",0.8802,0.0323,0.6857,0.0706,0.6037,0.1618,0.7031,0.0416,0.5636,0.1761

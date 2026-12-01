@@ -1,0 +1,21 @@
+UNITID,INSTNM,STABBR,CONTROL,UGDS,RET_FT4,predicted,residual
+461883,Millennia Atlantic University,FL,3,184.0,0.0444,0.71032,0.66592
+491710,Yeshiva Gedolah of Cliffwood,NJ,2,30.0,0.3333,0.83403,0.50073
+149514,Trinity International University-Illinois,IL,2,55.0,0.125,0.58098,0.45598
+486284,Bethany Global University,MN,2,81.0,0.2174,0.64625,0.42885
+486017,Yeshiva Ohr Yisrael,NY,2,23.0,0.25,0.67274,0.42274
+112570,California College of ASU,CA,2,71.0,0.25,0.66485,0.41485
+221838,Tennessee State University,TN,1,4848.0,0.335,0.74303,0.40803
+200873,Allegheny Wesleyan College,OH,2,46.0,0.3636,0.74704,0.38344
+481225,Mid-South Christian College,TN,2,19.0,0.25,0.59297,0.34297
+190114,Metropolitan College of New York,NY,2,402.0,0.2,0.52502,0.32502
+262165,Montana Bible College,MT,2,24.0,0.4286,0.75137,0.32277
+480781,California Miramar University,CA,3,135.0,0.9231,0.60214,-0.32096
+449339,American Public University System,WV,3,40074.0,0.9714,0.6533,-0.3181
+164614,Boston Baptist College,MA,2,19.0,0.3333,0.6512,0.3179
+491765,Yeshivas Emek Hatorah,NJ,2,90.0,0.9655,0.65826,-0.30724
+106306,Arkansas Baptist College,AR,2,342.0,0.234,0.53441,0.30041
+234137,Virginia University of Lynchburg,VA,2,125.0,0.75,0.45064,-0.29936
+161235,University of Maine at Fort Kent,ME,1,599.0,0.8929,0.60805,-0.28485
+442569,University of Arkansas Grantham,AR,1,2833.0,0.3026,0.58643,0.28383
+176318,Rust College,MS,2,467.0,0.8438,0.56235,-0.28145

@@ -46,4 +46,5 @@ def make_preprocessor(features=None, scale: bool = True) -> ColumnTransformer:
             ("impute", SimpleImputer(strategy="most_frequent")),
             ("onehot", OneHotEncoder(handle_unknown="ignore")),
         ]), categorical))
-    return ColumnTransformer(transformers)
+    # Dense output: gradient boosting and MLPs do not accept sparse matrices.
+    return ColumnTransformer(transformers, sparse_threshold=0)

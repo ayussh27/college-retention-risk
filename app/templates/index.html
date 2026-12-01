@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Retention Risk</title>
+<meta name="description" content="Predict first-year retention at US four-year colleges and flag the ones most at risk.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=v) }}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b7a75'/%3E%3Ccircle cx='10' cy='16' r='3' fill='white'/%3E%3Ccircle cx='16' cy='16' r='3' fill='white'/%3E%3Ccircle cx='22' cy='16' r='3' fill='%23ff8a5b'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#overview" aria-label="Retention Risk home">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Retention Risk</span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#overview" data-view="overview">Overview</a>
+      <a href="#lookup" data-view="lookup">College lookup</a>
+      <a href="#whatif" data-view="whatif">What-if</a>
+      <a href="#watchlist" data-view="watchlist">Watchlist</a>
+      <a href="#evidence" data-view="evidence">Model &amp; evidence</a>
+    </nav>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch light or dark theme" title="Switch theme">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="app">
+  <div class="loading" id="loading"><span class="spinner"></span>Loading models and 1,805 colleges…</div>
+
+  <!-- ============================================================ OVERVIEW -->
+  <section class="view" id="view-overview" hidden>
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">US four-year colleges · College Scorecard, Oct 2026 release</p>
+        <h1>Which colleges are about to lose their <span class="hl">first-year students</span>?</h1>
+        <p class="lede">Nearly one in three first-year students in the US does not return to the college where they started. This tool predicts each four-year college's first-year retention rate from 25 things it reports about itself, and flags the colleges most likely to be in the bottom quarter.</p>
+        <div class="cta-row">
+          <a class="btn primary" href="#lookup">Look up a college</a>
+          <a class="btn" href="#whatif">Try the what-if simulator</a>
+        </div>
+      </div>
+      <div class="kpi-panel" id="kpiPanel"></div>
+    </div>
+
+    <div class="grid-2">
+      <article class="panel">
+        <header class="panel-head">
+          <div><p class="eyebrow">Outcome</p><h2>How retention is spread</h2></div>
+        </header>
+        <div id="histChart" class="chart"></div>
+        <p class="note" id="histNote"></p>
+      </article>
+      <article class="panel">
+        <header class="panel-head">
+          <div><p class="eyebrow">What the model leans on</p><h2>Most important signals</h2></div>
+        </header>
+        <div id="ovImportance" class="chart"></div>
+        <p class="note">How much the cross-validated error grows when each input is shuffled. Bigger bars mean the model depends on that input more.</p>
+      </article>
+    </div>
+
+    <article class="panel">
+      <header class="panel-head"><div><p class="eyebrow">Method</p><h2>How a prediction is made</h2></div></header>
+      <ol class="steps">
+        <li><b>Clean the data</b><span>1,737 bachelor's-degree colleges that report retention for students who started in Fall 2023. 25 inputs in five groups; outcome columns such as graduation rates are never used.</span></li>
+        <li><b>Train and compare models</b><span>Ridge, lasso, SVM, random forests, gradient boosting and a neural network, each tuned with nested cross-validation on 1,389 training colleges.</span></li>
+        <li><b>Turn risk into a decision</b><span>Calibrated probabilities plus a cost ratio: if missing an at-risk college costs more than a false alarm, the flag threshold drops.</span></li>
+        <li><b>Check once on unseen colleges</b><span>The 348 test colleges were scored a single time, after every choice was frozen.</span></li>
+      </ol>
+      <p class="note">These are associations at the institution level, not causes, and nothing here predicts individual students.</p>
+    </article>
+  </section>
+
+  <!-- ============================================================ LOOKUP -->
+  <section class="view" id="view-lookup" hidden>
+    <div class="view-head">
+      <div><p class="eyebrow">College lookup</p><h1 class="h-view">Find a college</h1></div>
+      <div class="search-wrap">
+        <label class="sr-only" for="searchInput">Search colleges by name, city or state</label>
+        <input id="searchInput" class="search" type="search" placeholder="Search 1,805 colleges by name, city or state" autocomplete="off">
+        <ul id="searchResults" class="search-results" role="listbox" hidden></ul>
+      </div>
+    </div>
+    <div id="profile"></div>
+  </section>
+
+  <!-- ============================================================ WHAT-IF -->
+  <section class="view" id="view-whatif" hidden>
+    <div class="view-head">
+      <div><p class="eyebrow">What-if simulator</p><h1 class="h-view">Change a college, watch the prediction move</h1>
+        <p class="sub" id="wiStart">Starting from a typical training college.</p></div>
+      <div class="btn-row">
+        <button class="btn" type="button" id="wiTypical">Start from a typical college</button>
+        <button class="btn" type="button" id="wiReset" disabled>Reset to loaded college</button>
+      </div>
+    </div>
+    <div class="whatif">
+      <form id="wiForm" class="wi-form" autocomplete="off" onsubmit="return false"></form>
+      <aside class="wi-result" id="wiResult" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <!-- ============================================================ WATCHLIST -->
+  <section class="view" id="view-watchlist" hidden>
+    <div class="view-head">
+      <div><p class="eyebrow">Watchlist</p><h1 class="h-view">Colleges flagged as at risk</h1>
+        <p class="sub">At risk means retention in the bottom quarter of training colleges (<span id="cutoffTxt"></span> or lower).</p></div>
+    </div>
+
+    <article class="panel decision">
+      <div class="decision-ctl">
+        <label for="ratio" class="eyebrow">How costly is a missed at-risk college?</label>
+        <div class="ratio-row">
+          <input type="range" id="ratio" min="1" max="10" step="0.5" value="3">
+          <output id="ratioOut" for="ratio"></output>
+        </div>
+        <p class="sub" id="ratioExplain"></p>
+      </div>
+      <div class="confusion" id="confusion"></div>
+      <div id="costChart" class="chart small"></div>
+    </article>
+
+    <div class="filters">
+      <label class="sr-only" for="wlSearch">Filter by name</label>
+      <input id="wlSearch" class="search sm" type="search" placeholder="Filter by name or city">
+      <label class="sr-only" for="wlState">State</label>
+      <select id="wlState"><option value="">All states</option></select>
+      <label class="sr-only" for="wlControl">Control</label>
+      <select id="wlControl"><option value="">All types</option><option value="1">Public</option><option value="2">Private nonprofit</option><option value="3">Private for-profit</option></select>
+      <label class="toggle"><input type="checkbox" id="wlFlagged" checked> Flagged only</label>
+      <span class="spacer"></span>
+      <button class="btn sm" type="button" id="wlDownload">Download CSV</button>
+    </div>
+    <div class="table-wrap"><table class="data" id="wlTable"></table></div>
+    <div class="pager" id="wlPager"></div>
+  </section>
+
+  <!-- ============================================================ EVIDENCE -->
+  <section class="view" id="view-evidence" hidden>
+    <div class="view-head">
+      <div><p class="eyebrow">Model &amp; evidence</p><h1 class="h-view">How well it works, and why</h1>
+        <p class="sub">Everything below except the test-set card uses cross-validation on the 1,389 training colleges.</p></div>
+    </div>
+    <nav class="subnav" id="evNav" aria-label="Evidence sections">
+      <a href="#ev-test">Test set</a><a href="#ev-m1">Model comparison</a><a href="#ev-e1">E1 Feature groups</a>
+      <a href="#ev-e2">E2 Sensitive features</a><a href="#ev-e3">E3 Decisions</a><a href="#ev-e4">E4 Robustness</a><a href="#ev-e5">E5 Errors</a>
+    </nav>
+    <div id="evidence"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div>EECE 5644 Machine Learning term project · Northeastern University · Fall 2026 · Ayussh Srivastav and Meghana Coca</div>
+  <div>Data: US Department of Education College Scorecard (public domain). Institution-level associations, not causes.</div>
+</footer>
+
+<script src="{{ url_for('static', filename='charts.js', v=v) }}"></script>
+<script src="{{ url_for('static', filename='app.js', v=v) }}"></script>
+</body>
+</html>

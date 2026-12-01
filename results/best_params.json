@@ -1,0 +1,68 @@
+{
+  "regression": {
+    "params": {
+      "Ridge": {
+        "model__alpha": 31.622776601683793
+      },
+      "Lasso": {
+        "model__alpha": 0.00031622776601683794
+      },
+      "SVR (RBF)": {
+        "model__C": 0.3,
+        "model__epsilon": 0.01,
+        "model__gamma": 0.01
+      },
+      "Random forest": {
+        "model__max_features": 0.6,
+        "model__min_samples_leaf": 1
+      },
+      "Gradient boosting": {
+        "model__l2_regularization": 0.0,
+        "model__learning_rate": 0.03,
+        "model__max_leaf_nodes": 20,
+        "model__min_samples_leaf": 10
+      },
+      "MLP": {
+        "model__alpha": 0.1,
+        "model__hidden_layer_sizes": [
+          64,
+          32
+        ]
+      }
+    },
+    "chosen": "SVR (RBF)",
+    "linear": "Ridge",
+    "tree": "Random forest"
+  },
+  "classification": {
+    "params": {
+      "Logistic regression": {
+        "model__C": 0.31622776601683794
+      },
+      "SVM (RBF)": {
+        "model__C": 3,
+        "model__gamma": 0.01
+      },
+      "Random forest": {
+        "model__max_features": 0.33,
+        "model__min_samples_leaf": 3
+      },
+      "Gradient boosting": {
+        "model__l2_regularization": 1.0,
+        "model__learning_rate": 0.08,
+        "model__max_leaf_nodes": 20,
+        "model__min_samples_leaf": 10
+      },
+      "MLP": {
+        "model__alpha": 0.1,
+        "model__hidden_layer_sizes": [
+          32
+        ]
+      }
+    },
+    "chosen": "Gradient boosting",
+    "linear": "Logistic regression",
+    "tree": "Gradient boosting"
+  },
+  "fast": false
+}

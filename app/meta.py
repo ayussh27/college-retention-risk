@@ -1,0 +1,56 @@
+"""Plain-language descriptions of the 25 model inputs, used by the web app."""
+
+REGION_LABELS = {0: "US service schools", 1: "New England", 2: "Mid East", 3: "Great Lakes",
+                 4: "Plains", 5: "Southeast", 6: "Southwest", 7: "Rocky Mountains",
+                 8: "Far West", 9: "Outlying areas"}
+LOCALE_LABELS = {1: "City", 2: "Suburb", 3: "Town", 4: "Rural"}
+
+# kind: share (0-1, shown as %), money ($), count, sat, category, flag
+FEATURE_META = {
+    "ADM_RATE": {"label": "Admission rate", "group": "admissions", "kind": "share",
+                 "help": "Share of applicants admitted."},
+    "SAT_AVG": {"label": "Average SAT", "group": "admissions", "kind": "sat",
+                "help": "Average SAT of admitted students. 42% of colleges do not report it."},
+    "COSTT4_A": {"label": "Cost of attendance", "group": "cost_spending", "kind": "money",
+                 "help": "Average yearly cost: tuition, fees, books, room and board."},
+    "TUITIONFEE_IN": {"label": "In-state tuition", "group": "cost_spending", "kind": "money",
+                      "help": "Published in-state tuition and fees per year."},
+    "TUITFTE": {"label": "Net tuition revenue per student", "group": "cost_spending", "kind": "money",
+                "help": "Tuition revenue the college keeps, per full-time-equivalent student."},
+    "INEXPFTE": {"label": "Instructional spending per student", "group": "cost_spending", "kind": "money",
+                 "help": "Spending on instruction per full-time-equivalent student."},
+    "AVGFACSAL": {"label": "Faculty salary (monthly)", "group": "cost_spending", "kind": "money",
+                  "help": "Average monthly salary of full-time instructional faculty."},
+    "PFTFAC": {"label": "Full-time faculty share", "group": "cost_spending", "kind": "share",
+               "help": "Share of faculty who are full time."},
+    "PCTPELL": {"label": "Pell Grant share", "group": "student_mix", "kind": "share",
+                "help": "Share of undergraduates receiving a Pell Grant (a marker of low income)."},
+    "PCTFLOAN": {"label": "Federal loan share", "group": "student_mix", "kind": "share",
+                 "help": "Share of undergraduates with a federal student loan."},
+    "UG25ABV": {"label": "Students aged 25+", "group": "student_mix", "kind": "share",
+                "help": "Share of undergraduates aged 25 or older."},
+    "PPTUG_EF": {"label": "Part-time share", "group": "student_mix", "kind": "share",
+                 "help": "Share of undergraduates enrolled part time."},
+    "PAR_ED_PCT_1STGEN": {"label": "First-generation share", "group": "student_mix", "kind": "share",
+                          "help": "Share of students whose parents did not attend college (2015-17 data)."},
+    "UGDS": {"label": "Undergraduate enrollment", "group": "student_mix", "kind": "count",
+             "help": "Number of degree-seeking undergraduates."},
+    "UGDS_WHITE": {"label": "White students", "group": "demographics", "kind": "share", "help": ""},
+    "UGDS_BLACK": {"label": "Black students", "group": "demographics", "kind": "share", "help": ""},
+    "UGDS_HISP": {"label": "Hispanic students", "group": "demographics", "kind": "share", "help": ""},
+    "UGDS_ASIAN": {"label": "Asian students", "group": "demographics", "kind": "share", "help": ""},
+    "UGDS_2MOR": {"label": "Two or more races", "group": "demographics", "kind": "share", "help": ""},
+    "UGDS_NRA": {"label": "International students", "group": "demographics", "kind": "share", "help": ""},
+    "UGDS_WOMEN": {"label": "Women", "group": "demographics", "kind": "share", "help": ""},
+    "CONTROL": {"label": "Control", "group": "institution_type", "kind": "category",
+                "options": {1: "Public", 2: "Private nonprofit", 3: "Private for-profit"}, "help": ""},
+    "REGION": {"label": "Region", "group": "institution_type", "kind": "category",
+               "options": {k: v for k, v in REGION_LABELS.items() if k != 9}, "help": ""},
+    "LOCALE_TYPE": {"label": "Setting", "group": "institution_type", "kind": "category",
+                    "options": LOCALE_LABELS, "help": ""},
+    "HBCU": {"label": "Historically Black college", "group": "institution_type", "kind": "flag", "help": ""},
+}
+
+GROUP_LABELS = {"admissions": "Admissions", "cost_spending": "Cost & spending",
+                "student_mix": "Student mix", "demographics": "Demographics",
+                "institution_type": "Institution type"}
