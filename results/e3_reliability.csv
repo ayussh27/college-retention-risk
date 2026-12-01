@@ -1,0 +1,23 @@
+model,bin,mean predicted,observed share,n,brier,log loss
+calibrated,0,0.02378,0.0156,641,,
+calibrated,1,0.14981,0.13333,150,,
+calibrated,2,0.24697,0.17143,105,,
+calibrated,3,0.35135,0.3871,93,,
+calibrated,4,0.45092,0.47191,89,,
+calibrated,5,0.55563,0.45,80,,
+calibrated,6,0.65342,0.76289,97,,
+calibrated,7,0.74956,0.84211,76,,
+calibrated,8,0.8431,0.80392,51,,
+calibrated,9,0.94228,1.0,7,,
+calibrated,-1,,,1389,0.10456,0.32802
+uncalibrated,0,0.00924,0.05537,903,,
+uncalibrated,1,0.14157,0.44068,59,,
+uncalibrated,2,0.24852,0.35185,54,,
+uncalibrated,3,0.35282,0.3125,32,,
+uncalibrated,4,0.44657,0.51852,27,,
+uncalibrated,5,0.54548,0.43333,30,,
+uncalibrated,6,0.65186,0.58824,34,,
+uncalibrated,7,0.74146,0.67568,37,,
+uncalibrated,8,0.84247,0.73585,53,,
+uncalibrated,9,0.96466,0.825,160,,
+uncalibrated,-1,,,1389,0.11181,0.40843

@@ -14,7 +14,7 @@ Fall 2026 (Prof. Vinay K. Ingle).
 
 ## Contents
 1. [Overview](#overview)
-2. [Results so far](#results-so-far)
+2. [Results](#results) · [The website](#the-retention-risk-website)
 3. [Installation](#installation)
 4. [Getting the data](#getting-the-data)
 5. [Usage](#usage)
@@ -43,7 +43,7 @@ how well can we predict its first-year retention rate, and can we flag the colle
 | **Task 1: regression** | Predict `RET_FT4`, the share of first-time, full-time students who return for year two |
 | **Task 2: classification** | Flag "at-risk" colleges: bottom quartile of retention |
 | **Features** | 25 institution characteristics in 5 groups |
-| **Models planned** | Ridge/lasso and logistic regression, SVM/SVR, random forest, gradient boosting, optional MLP |
+| **Models** | Ridge/lasso and logistic regression, SVM/SVR, random forest, gradient boosting, optional MLP |
 | **Research questions** | (1) How predictable is retention, and which feature groups matter? (2) How should predictions become decisions when missing an at-risk college costs more than a false alarm? (3) Do models work equally well across institution types and without race/ethnicity features? |
 
 > The analysis is at the institution level. It finds associations between college
@@ -53,28 +53,49 @@ The full proposal is in [`docs/proposal/`](docs/proposal/EECE5644_proposal_reten
 
 ---
 
-## Results so far
+## Results
 
-**Baselines** (training split only, repeated 5-fold cross-validation 5 × 3, mean ± std; the test set is untouched):
+**Final models** (chosen by nested cross-validation, evaluated **once** on 348 held-out colleges,
+bootstrap 95% intervals). Full write-up: [`report/final_report.md`](report/final_report.md).
 
-| Task | Model | Result |
-|---|---|---|
-| Retention rate | Predict the mean | MAE 0.105 ± 0.005, R² ≈ 0 |
-| Retention rate | Ridge regression (α = 1) | MAE 0.061 ± 0.002, R² 0.59 ± 0.03 |
-| Retention rate | Random forest (untuned) | MAE 0.059 ± 0.003, R² 0.61 ± 0.04 |
-| At-risk flag | Prior / majority (dummy) | ROC-AUC 0.50, avg. precision 0.25 |
-| At-risk flag | Logistic regression (C = 1) | ROC-AUC 0.897 ± 0.014, avg. precision 0.72 |
-| At-risk flag | Random forest (untuned) | ROC-AUC 0.906 ± 0.013, avg. precision 0.74 |
+| Task | Model | Test result | Cross-validated |
+|---|---|---|---|
+| Retention rate | SVR (RBF kernel) | **MAE 6.1 pts** (5.3–7.0), R² 0.49 | MAE 5.7, R² 0.60 |
+| At-risk flag | Gradient boosting, isotonic-calibrated | **ROC-AUC 0.885** (0.848–0.918), avg. precision 0.70 | AUC 0.904 |
+| Decision at 3:1 cost ratio | Bayes threshold p > 0.25 | **Recall 84%**, precision 56% | expected cost −29% vs. 0.5 |
 
-Simple models already cut the error by about 40% relative to predicting the average.
-Full table: [`results/baselines.csv`](results/baselines.csv).
+Baselines for comparison: predicting the mean gives MAE 10.5 points; a dummy classifier gives AUC 0.50.
+
+**Experiments (cross-validated on the training split)**
+- **E1 feature groups:** student mix (Pell, first-generation, age 25+, part-time, size) is the only group whose removal clearly hurts (R² −0.06) and alone nearly matches the full model.
+- **E2 sensitive features:** dropping race/ethnicity and share women costs 0.3 points of MAE and 0.021 of AUC. Error gaps between institution types are larger (MAE 4.2 public, 5.7 private nonprofit, 13.2 for-profit) and persist either way.
+- **E3 decisions:** calibrated probabilities with a Bayes threshold cut expected cost by 29% at a 3:1 cost ratio and 61% at 10:1 compared with the default 0.5 threshold.
+- **E4 robustness:** stable across seeds (±0.07 pts); including the 68 colleges with 0%/100% retention hurts; MAE is 11.6 pts for colleges with ≤ 500 undergraduates against 3.3 for > 10,000.
+- **E5 errors:** 18 of the 20 largest errors are colleges with fewer than 3,000 undergraduates, most with under 200.
 
 <p align="center">
-  <img src="results/figures/retention_distribution.png" width="85%" alt="Distribution of first-year retention and retention by institution control">
+  <img src="results/figures/model_comparison.png" width="85%" alt="Cross-validated comparison of tuned models">
 </p>
 <p align="center">
-  <img src="results/figures/feature_correlations.png" width="55%" alt="Spearman correlation of each feature with retention">
+  <img src="results/figures/e3_decisions.png" width="85%" alt="Calibration and expected cost by decision rule">
 </p>
+
+## The Retention Risk website
+
+```bash
+python -m app.server        # then open http://127.0.0.1:5000
+```
+
+| Page | What it does |
+|---|---|
+| **Overview** | Key test-set numbers, the retention distribution with the at-risk cut-off, the most important signals |
+| **College lookup** | Search 1,805 colleges; actual vs. predicted retention, risk probability and flag, what moves the prediction, similar colleges |
+| **What-if** | Start from a typical or real college, move any of the 25 inputs, and watch retention and risk update live |
+| **Watchlist** | Pick how costly a missed at-risk college is; see the confusion matrix and cost curve; filter, sort and download flagged colleges |
+| **Model & evidence** | Test-set card and interactive charts for M1 and E1–E5 |
+
+Every prediction shown for a college comes from a model that never saw it: out-of-fold predictions
+for training colleges, final-model predictions for test colleges.
 
 ---
 
@@ -131,7 +152,14 @@ Run every command from the project root.
 | `python -m src.clean` | Raw CSV → analysis cohort, train/test split, at-risk label, data checks | `data/processed/cohort.csv` |
 | `python -m src.data_dictionary` | Documents every feature from the official dictionary | `docs/data_dictionary.{md,csv}` |
 | `python -m src.baselines` | Cross-validated baseline models (about 40 s) | `results/baselines.csv` |
-| `python -m pytest` | 10 tests: cohort counts, leakage, split, label, pipeline | pass/fail |
+| `python -m src.models` | **M1** nested-CV tuning and comparison of 6 regressors and 5 classifiers | `results/model_comparison.csv`, `best_params.json` |
+| `python -m src.experiments` | **E1–E5** ablation, sensitive features, cost-sensitive decisions, robustness, errors | `results/e*.csv`, `oof_predictions.csv` |
+| `python -m src.final` | Final models, the single test-set evaluation, predictions for every college | `models/*.joblib`, `results/test_final.csv` |
+| `python -m src.figures` | Report figures | `results/figures/*.png` |
+| `python -m app.server` | **The Retention Risk website** at <http://127.0.0.1:5000> | |
+| `python -m pytest` | 21 tests: data, leakage, models, decision rule, web API | pass/fail |
+
+Add `--fast` to `run_all` for a quick run with smaller grids (used by CI).
 | `jupyter notebook notebooks/01_eda.ipynb` | Exploratory data analysis (Run All) | `results/figures/*.png` |
 
 Expected output of `python -m src.clean`:
@@ -166,24 +194,34 @@ model.fit(train[C.FEATURES], train[C.TARGET])
 │   ├── clean.py             # raw CSV -> cohort, split, at-risk label, data checks
 │   ├── features.py          # load_cohort() + scikit-learn preprocessing pipeline
 │   ├── baselines.py         # dummy / ridge / logistic / random-forest baselines
+│   ├── models.py            # M1: nested-CV tuning and comparison
+│   ├── experiments.py       # E1-E5 and out-of-fold predictions
+│   ├── final.py             # final models, single test-set evaluation, predictions
+│   ├── figures.py           # report figures
 │   ├── data_dictionary.py   # generates docs/data_dictionary.*
 │   └── run_all.py           # runs the full pipeline
+├── app/                     # the Retention Risk website (Flask)
+│   ├── server.py            # JSON API + page
+│   ├── meta.py              # plain-language feature descriptions
+│   ├── templates/index.html
+│   └── static/              # style.css, charts.js, app.js
+├── models/                  # fitted regressor and classifier (joblib)
 ├── data/processed/
 │   └── cohort.csv           # 1,805 institutions (1,737 analysis + 68 flagged extremes)
 ├── notebooks/
 │   └── 01_eda.ipynb         # exploratory data analysis (training split only)
+├── report/
+│   └── final_report.md      # final report
 ├── docs/
+│   ├── next_steps.md        # the Dec 1-12 plan (now complete)
 │   ├── cohort_review.md     # how the cohort was built; which year each variable describes
 │   ├── data_dictionary.md   # every feature: meaning, period, missingness, range
 │   ├── data_dictionary.csv
 │   ├── proposal/            # submitted project proposal (PDF)
 │   └── reference/           # official College Scorecard data dictionary (xlsx)
-├── results/
-│   ├── baselines.csv
-│   └── figures/
-├── tests/
-│   └── test_pipeline.py
-├── .github/workflows/tests.yml   # CI: tests + pipeline on every push
+├── results/                 # every CSV/JSON result, final_config.json, figures/
+├── tests/                   # test_pipeline.py, test_models_app.py
+├── .github/workflows/tests.yml   # CI: tests + fast full pipeline on every push
 ├── requirements.txt
 └── LICENSE
 ```
@@ -247,11 +285,22 @@ Details: [`docs/cohort_review.md`](docs/cohort_review.md) · [`docs/data_diction
 |---|---|---|---|
 | Oct 4–17 | Literature review, data exploration, proposal | Both | ✅ |
 | Oct 18–24 | Repository, cleaning pipeline, data dictionary and cohort review, baselines | Ayussh | ✅ |
+| Oct 25–Dec 1 | **M1** model tuning and comparison; **E1–E5** experiments | Both | ✅ |
+| Dec 1 | Final models; single test-set evaluation; figures; Retention Risk website | Both | ✅ |
+| Dec 1 | Full report draft ([`report/final_report.md`](report/final_report.md)) | Both | ✅ |
+| Dec 2–12 | Review by both members, revision, fresh-clone reproducibility check; due **Dec 12** | Both | ⏳ |
+
+---|---|---|---|
+| Oct 4–17 | Literature review, data exploration, proposal | Both | ✅ |
+| Oct 18–24 | Repository, cleaning pipeline, data dictionary and cohort review, baselines | Ayussh | ✅ |
 | Oct 25–Nov 7 | Ridge/lasso tuning; **E1** feature-group ablation | Meghana | ⏳ |
 | Nov 8–21 | SVR/SVM, random forest, boosting tuned; model comparison; at-risk classifier | Ayussh | ⬜ |
 | Nov 8–28 | **E2** sensitive features · **E3** cost-sensitive Bayes decisions · **E4** robustness · **E5** error analysis | Meghana | ⬜ |
 | Nov 29–Dec 5 | Final figures and tables; full report draft | Both | ⬜ |
 | Dec 6–12 | Revision, reproducibility check; final report due **Dec 12** | Both | ⬜ |
+
+**Revised plan from Dec 1:** modelling and E1–E5 slipped, so the remaining work is re-planned
+day by day in [`docs/next_steps.md`](docs/next_steps.md).
 
 ---
 

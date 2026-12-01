@@ -1,0 +1,396 @@
+<title>Retention Risk Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single working column — status strip, 12-day Gantt, then workstream cards with checklists. */
+:root{
+  --bg:#f3f6f8; --surface:#ffffff; --surface-2:#e9eef2; --line:#d5dde3;
+  --fg:#14212b; --muted:#5b6b77;
+  --accent:#0e6e6a; --accent-soft:#d3ebe8;
+  --ayussh:#2f62c9; --ayussh-soft:#dbe5fa;
+  --meghana:#b4532a; --meghana-soft:#f6e1d6;
+  --both:#6b4fb3; --both-soft:#e6dff6;
+  --warn:#a86a00; --warn-soft:#fbefd6;
+  --ok:#2c7a3f;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Inter", "Segoe UI", system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1519; --surface:#151f25; --surface-2:#1c2830; --line:#2a3943;
+  --fg:#e3ebf0; --muted:#93a4b0;
+  --accent:#4fc1b8; --accent-soft:#16332f;
+  --ayussh:#7ea4f2; --ayussh-soft:#1b2a47;
+  --meghana:#eb946b; --meghana-soft:#3a2418;
+  --both:#ad97ec; --both-soft:#2a2242;
+  --warn:#e6b04d; --warn-soft:#352812;
+  --ok:#6fcf86; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1519; --surface:#151f25; --surface-2:#1c2830; --line:#2a3943;
+  --fg:#e3ebf0; --muted:#93a4b0;
+  --accent:#4fc1b8; --accent-soft:#16332f;
+  --ayussh:#7ea4f2; --ayussh-soft:#1b2a47;
+  --meghana:#eb946b; --meghana-soft:#3a2418;
+  --both:#ad97ec; --both-soft:#2a2242;
+  --warn:#e6b04d; --warn-soft:#352812;
+  --ok:#6fcf86; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:0 64px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+h2{font-size:1.45rem;font-weight:700}
+h3{font-size:1.08rem;font-weight:700}
+p{margin:0}
+.eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:.85em}
+.num{font-variant-numeric:tabular-nums}
+section{display:flex;flex-direction:column;gap:18px}
+.sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px}
+.sec-head p{color:var(--muted);max-width:62ch}
+
+/* Hero */
+header{padding-top:40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:32px;align-items:end}
+header h1{font-size:clamp(2rem,4.6vw,3.3rem);font-weight:700;letter-spacing:-.01em;margin-top:10px}
+header h1 em{font-style:normal;color:var(--accent)}
+.lede{margin-top:14px;color:var(--muted);max-width:60ch;font-size:1.02rem}
+.countdown{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.countdown .big{font-family:var(--display);font-size:3.4rem;font-weight:700;line-height:1;color:var(--accent)}
+.countdown .big small{font-size:1rem;color:var(--muted);font-family:var(--body);font-weight:500;margin-left:6px}
+.bar{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .4s}
+.countdown .meta{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted)}
+
+/* Status strip */
+.status{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.status>div{background:var(--surface);padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.status .v{font-family:var(--display);font-size:1.6rem;font-weight:700}
+.status .k{font-size:.82rem;color:var(--muted)}
+.done-list{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:500;padding:4px 10px;border-radius:99px;background:var(--surface-2);color:var(--fg);white-space:nowrap}
+.chip.ok::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.chip.late{background:var(--warn-soft);color:var(--warn)}
+.chip.late::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.callout{display:flex;gap:14px;align-items:flex-start;background:var(--warn-soft);color:var(--fg);border-radius:12px;padding:14px 18px}
+.callout b{color:var(--warn)}
+
+/* Filters */
+.filters{display:flex;flex-wrap:wrap;gap:8px}
+.filters button{font:inherit;font-size:.84rem;font-weight:500;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:6px 14px;border-radius:99px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.filters button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.filters button:focus-visible,.task input:focus-visible+span,.card summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.dot.a{background:var(--ayussh)} .dot.m{background:var(--meghana)} .dot.b{background:var(--both)}
+
+/* Gantt */
+.gantt-scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.gantt{min-width:760px;display:grid;grid-template-columns:200px repeat(12,minmax(0,1fr));position:relative}
+.gantt .hd{font-family:var(--mono);font-size:.7rem;color:var(--muted);text-align:center;padding:12px 0 8px;border-bottom:1px solid var(--line)}
+.gantt .hd b{display:block;font-size:.9rem;color:var(--fg);font-weight:500}
+.gantt .hd.today b{color:var(--accent)}
+.gantt .hd.due b{color:var(--warn)}
+.gantt .lbl{padding:10px 14px;font-size:.84rem;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;min-width:0}
+.gantt .lbl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gantt .lbl .code{font-family:var(--mono);font-size:.72rem;color:var(--muted);min-width:2.2em}
+.gantt .track{grid-column:2 / -1;border-bottom:1px solid var(--line);position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:center;padding:7px 0;
+  background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:calc(100%/12) 100%}
+.gantt .seg{height:22px;border-radius:6px;margin:0 3px;display:flex;align-items:center;padding:0 8px;font-size:.72rem;font-weight:600;white-space:nowrap;overflow:hidden}
+.seg.a{background:var(--ayussh-soft);color:var(--ayussh);box-shadow:inset 3px 0 0 var(--ayussh)}
+.seg.m{background:var(--meghana-soft);color:var(--meghana);box-shadow:inset 3px 0 0 var(--meghana)}
+.seg.b{background:var(--both-soft);color:var(--both);box-shadow:inset 3px 0 0 var(--both)}
+.seg.milestone{justify-content:center}
+.gantt .row-dim{opacity:.25}
+.today-line{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);pointer-events:none}
+
+/* Cards */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card[hidden]{display:none!important}
+.card-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.card-top .id{font-family:var(--mono);font-size:.75rem;color:var(--muted)}
+.owner{font-size:.74rem;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.owner.a{background:var(--ayussh-soft);color:var(--ayussh)}
+.owner.m{background:var(--meghana-soft);color:var(--meghana)}
+.owner.b{background:var(--both-soft);color:var(--both)}
+.card .why{color:var(--muted);font-size:.9rem}
+.tasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.task label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-size:.9rem}
+.task input{position:absolute;opacity:0;width:1px;height:1px}
+.task input+span{flex:0 0 18px;height:18px;margin-top:2px;border:1.5px solid var(--line);border-radius:5px;display:grid;place-items:center;background:var(--bg)}
+.task input:checked+span{background:var(--accent);border-color:var(--accent)}
+.task input:checked+span::after{content:"";width:9px;height:5px;border:2px solid var(--surface);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.task input:checked~em{color:var(--muted);text-decoration:line-through}
+.task em{font-style:normal}
+.dod{border-top:1px dashed var(--line);padding-top:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:.84rem}
+.dod dt{color:var(--muted)} .dod dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.mini{display:flex;align-items:center;gap:10px;font-size:.78rem;color:var(--muted)}
+.mini .bar{flex:1;height:5px}
+
+/* Guardrails + cut list */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.panel ol,.panel ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:8px;font-size:.9rem}
+.panel li::marker{color:var(--muted);font-family:var(--mono);font-size:.8em}
+.cut li.keep{color:var(--muted)}
+code{font-family:var(--mono);font-size:.82em;background:var(--surface-2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.cmd{font-family:var(--mono);font-size:.8rem;background:var(--surface-2);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;line-height:1.7}
+footer{color:var(--muted);font-size:.8rem;border-top:1px solid var(--line);padding-top:16px}
+
+@media (max-width:820px){
+  header{grid-template-columns:1fr}
+  .status{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards,.split{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">EECE 5644 · Which Colleges Are at Risk? · Plan from Dec 1, 2026</div>
+      <h1>From baselines to the <em>final report</em> in 11 days</h1>
+      <p class="lede">The data pipeline, EDA and baselines are done. Model tuning and experiments E1–E5 slipped past their November slots, so this plan packs them into Dec 1–7 and leaves five days for the report.</p>
+    </div>
+    <div class="countdown" aria-live="polite">
+      <div class="eyebrow">Final report due Sat, Dec 12</div>
+      <div class="big num"><span id="daysLeft">11</span><small>days left</small></div>
+      <div class="bar" aria-hidden="true"><i id="overallBar" style="width:0%"></i></div>
+      <div class="meta num"><span id="overallTxt">0 of 0 tasks checked</span><span>your checklist</span></div>
+    </div>
+  </header>
+
+  <section aria-labelledby="where">
+    <div class="sec-head">
+      <div><div class="eyebrow">Where we stand</div><h2 id="where">Targets to beat</h2></div>
+      <p>Best untuned baselines from 5×3 repeated CV on the 1,389 training colleges. The 348-college test set is untouched.</p>
+    </div>
+    <div class="status num">
+      <div><span class="k">Retention MAE · random forest</span><span class="v">0.059</span><span class="k">mean baseline 0.105</span></div>
+      <div><span class="k">Retention R² · random forest</span><span class="v">0.61</span><span class="k">ridge 0.59</span></div>
+      <div><span class="k">At-risk ROC-AUC · random forest</span><span class="v">0.906</span><span class="k">logistic 0.897</span></div>
+      <div><span class="k">At-risk avg. precision</span><span class="v">0.74</span><span class="k">prior 0.25</span></div>
+    </div>
+    <div class="done-list">
+      <span class="chip ok">Cleaning pipeline</span><span class="chip ok">Cohort review</span><span class="chip ok">Data dictionary</span>
+      <span class="chip ok">EDA notebook</span><span class="chip ok">Baselines</span><span class="chip ok">CI + 10 tests</span>
+      <span class="chip late">Ridge/lasso tuning + E1 (was Oct 25–Nov 7)</span>
+      <span class="chip late">Model comparison (was Nov 8–21)</span>
+      <span class="chip late">E2–E5 (was Nov 8–28)</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="timeline">
+    <div class="sec-head">
+      <div><div class="eyebrow">December 2026</div><h2 id="timeline">Timeline</h2></div>
+      <div class="filters" role="group" aria-label="Filter by lead">
+        <button type="button" id="f-all" data-f="all" aria-pressed="true">Everyone</button>
+        <button type="button" id="f-a" data-f="a" aria-pressed="false"><i class="dot a"></i>Ayussh</button>
+        <button type="button" id="f-m" data-f="m" aria-pressed="false"><i class="dot m"></i>Meghana</button>
+        <button type="button" id="f-b" data-f="b" aria-pressed="false"><i class="dot b"></i>Both</button>
+      </div>
+    </div>
+    <div class="gantt-scroll"><div class="gantt" id="gantt"></div></div>
+  </section>
+
+  <section aria-labelledby="work">
+    <div class="sec-head">
+      <div><div class="eyebrow">Workstreams</div><h2 id="work">What to do, and when it counts as done</h2></div>
+      <p>Tick tasks as you go. Ticks are saved in this browser only, so each teammate keeps their own.</p>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section aria-labelledby="rules">
+    <div class="sec-head"><div><div class="eyebrow">Guardrails</div><h2 id="rules">Rules that keep the results honest</h2></div></div>
+    <div class="split">
+      <div class="panel">
+        <h3>Before the test set</h3>
+        <ol>
+          <li>All tuning and experiments use CV on the training split only, with hyperparameter search nested inside the folds.</li>
+          <li>Preprocessing stays inside <code>make_preprocessor()</code> pipelines so it is refit per fold.</li>
+          <li>Freeze the chosen model and decision threshold in a commit before Dec 7.</li>
+          <li>Score the 348 test colleges once. Report bootstrap 95% intervals, never re-tune after.</li>
+          <li>Keep <code>SEED = 42</code>; outcome columns stay blocked by <code>LEAKAGE_PREFIXES</code>.</li>
+        </ol>
+        <div class="cmd">python -m src.run_all --skip-clean
+python -m pytest</div>
+      </div>
+      <div class="panel cut">
+        <h3>If we fall behind, cut in this order</h3>
+        <ol>
+          <li>Optional MLP in M1</li>
+          <li>Extra random seeds in E4</li>
+          <li>Partial-dependence plots in E5</li>
+          <li>Region breakdown in E2 (keep control type and HBCU)</li>
+        </ol>
+        <p class="why" style="color:var(--muted);font-size:.88rem">Never cut: M1 model comparison, E1 ablation, E3 cost-sensitive decisions, the single test-set evaluation and the reproducibility check. These answer the three research questions.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>Source plan: <code>docs/next_steps.md</code> in the project repository. Dates assume the report is due Saturday, Dec 12, 2026.</footer>
+</div>
+
+<script>
+const START = new Date(2026, 11, 1); // Dec 1, 2026
+const DUE = new Date(2026, 11, 12);
+const NAMES = {a:"Ayussh", m:"Meghana", b:"Both"};
+
+const WORK = [
+  {id:"M1", o:"a", s:1, e:3, title:"Tune and compare models",
+   why:"Find the best model per task before any experiment depends on it.",
+   tasks:["Add src/models.py with one pipeline per candidate model",
+          "Regression: ridge, lasso, SVR (RBF), random forest, HistGradientBoosting",
+          "Classification: logistic, SVM (RBF), random forest, HistGradientBoosting",
+          "Nested search inside the 5×3 repeated CV",
+          "Write results/model_comparison.csv and pick one model per task"],
+   out:"results/model_comparison.csv", done:"Tuned table with mean ± std; chosen model noted in README"},
+  {id:"E1", o:"m", s:2, e:4, title:"Feature-group ablation",
+   why:"Research question 1: which of the five feature groups carry the signal?",
+   tasks:["Drop each of the 5 groups in FEATURE_GROUPS and refit",
+          "Fit each group on its own",
+          "Run for the best linear and the best tree model",
+          "Bar chart of the drop in R² and AUC per group"],
+   out:"results/e1_ablation.csv", done:"Chart in results/figures/ with CV error bars"},
+  {id:"E2", o:"m", s:3, e:5, title:"Models without sensitive features",
+   why:"Research question 3: does accuracy or the gap between groups change without race/ethnicity?",
+   tasks:["Retrain chosen models without SENSITIVE columns",
+          "Compare MAE and AUC per control type and for HBCUs",
+          "Compare per region",
+          "Per-group calibration check"],
+   out:"results/e2_sensitive.csv", done:"Table of overall and per-group scores, with and without"},
+  {id:"E3", o:"m", s:4, e:6, title:"Cost-sensitive Bayes decisions",
+   why:"Research question 2: missing an at-risk college costs more than a false alarm.",
+   tasks:["Calibrate probabilities with CalibratedClassifierCV (isotonic)",
+          "Flag when p > C_FP / (C_FP + C_FN)",
+          "Sweep C_FN : C_FP over 1, 2, 3, 5, 10",
+          "Reliability diagram and expected-cost curve vs. the 0.5 threshold"],
+   out:"results/e3_costs.csv", done:"Expected-cost curve shows when the Bayes threshold beats 0.5"},
+  {id:"E4", o:"a", s:5, e:7, title:"Robustness checks",
+   why:"Show that results hold beyond the main cohort choices.",
+   tasks:["Refit with the 68 flagged 0% / 100% colleges included",
+          "Score small colleges (≤ 500 undergraduates) separately",
+          "Repeat with 3 other random seeds"],
+   out:"results/e4_robustness.csv", done:"One table: main vs. each variation"},
+  {id:"E5", o:"a", s:5, e:7, title:"Error analysis",
+   why:"Explain which colleges the model gets wrong, and why.",
+   tasks:["List the 20 largest residuals with INSTNM and STABBR",
+          "Permutation importance for the chosen models",
+          "Partial dependence for SAT, Pell share, instructional spending"],
+   out:"results/e5_errors.csv", done:"Short written summary for the report"},
+  {id:"T", o:"b", s:7, e:7, title:"Final test-set evaluation", milestone:true,
+   why:"The only time the 348 held-out colleges are used.",
+   tasks:["Commit the frozen model and threshold",
+          "Score the test set once",
+          "Bootstrap 95% confidence intervals"],
+   out:"results/test_final.csv", done:"Test scores with intervals, from a tagged commit"},
+  {id:"R1", o:"b", s:7, e:10, title:"Figures and full report draft",
+   why:"Turn results into the written report.",
+   tasks:["Final figures via notebooks 02_models and 03_experiments",
+          "Draft intro, data, methods, results",
+          "Limitations: timing mismatch, institution-level associations only",
+          "Update README results table and roadmap"],
+   out:"report/ draft", done:"Complete draft both of you have read"},
+  {id:"R2", o:"b", s:10, e:12, title:"Revision, reproducibility, submit",
+   why:"Make sure anyone can rerun everything from a fresh clone.",
+   tasks:["Fresh clone → install → run_all --skip-clean → pytest",
+          "Revise from each other's review",
+          "Submit the final report by Dec 12"],
+   out:"Final PDF", done:"Submitted; CI green on main"}
+];
+
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+let checked = store.get("rr-checked") || {};
+let filter = store.get("rr-filter") || "all";
+
+function todayIndex(){
+  const now = new Date(); now.setHours(0,0,0,0);
+  return Math.round((now - START) / 864e5) + 1; // 1 = Dec 1
+}
+
+function buildGantt(){
+  const g = document.getElementById("gantt");
+  const t = todayIndex();
+  let h = '<div class="hd" style="text-align:left;padding-left:14px">Workstream</div>';
+  const dow = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  for(let d=1; d<=12; d++){
+    const dt = new Date(2026, 11, d);
+    const cls = d===t ? " today" : d===12 ? " due" : "";
+    h += `<div class="hd${cls}">${dow[dt.getDay()]}<b>${d}</b></div>`;
+  }
+  WORK.forEach(w=>{
+    h += `<div class="lbl" data-o="${w.o}"><span class="code">${w.id}</span><span>${w.title}</span></div>`;
+    h += `<div class="track" data-o="${w.o}"><div class="seg ${w.o}${w.milestone?' milestone':''}" style="grid-column:${w.s} / ${w.e+1}" title="${NAMES[w.o]} · Dec ${w.s}${w.e!==w.s?'–'+w.e:''}">${w.milestone?'◆ ':''}${NAMES[w.o]}</div></div>`;
+  });
+  g.innerHTML = h;
+  if(t>=1 && t<=12){
+    const line = document.createElement("div");
+    line.className = "today-line";
+    line.style.left = `calc(200px + (100% - 200px) * ${(t-0.5)/12})`;
+    line.title = "Today";
+    g.appendChild(line);
+  }
+}
+
+function buildCards(){
+  const c = document.getElementById("cards");
+  c.innerHTML = WORK.map(w=>{
+    const dates = w.s===w.e ? `Dec ${w.s}` : `Dec ${w.s}–${w.e}`;
+    const items = w.tasks.map((t,i)=>{
+      const key = `${w.id}-${i}`;
+      return `<li class="task"><label for="t-${key}"><input type="checkbox" id="t-${key}" data-k="${key}" ${checked[key]?'checked':''}><span></span><em>${t}</em></label></li>`;
+    }).join("");
+    return `<article class="card" data-o="${w.o}" data-id="${w.id}">
+      <div class="card-top"><div><div class="id">${w.id} · ${dates}</div><h3>${w.title}</h3></div><span class="owner ${w.o}">${NAMES[w.o]}</span></div>
+      <p class="why">${w.why}</p>
+      <ul class="tasks">${items}</ul>
+      <div class="mini num"><div class="bar"><i style="width:0%"></i></div><span class="cnt">0/${w.tasks.length}</span></div>
+      <dl class="dod"><dt>Output</dt><dd><code>${w.out}</code></dd><dt>Done when</dt><dd>${w.done}</dd></dl>
+    </article>`;
+  }).join("");
+  c.addEventListener("change", e=>{
+    const k = e.target.dataset.k; if(!k) return;
+    checked[k] = e.target.checked; store.set("rr-checked", checked); updateProgress();
+  });
+}
+
+function updateProgress(){
+  let total=0, done=0;
+  WORK.forEach(w=>{
+    const n = w.tasks.length; let d = 0;
+    w.tasks.forEach((_,i)=>{ if(checked[`${w.id}-${i}`]) d++; });
+    total+=n; done+=d;
+    const card = document.querySelector(`.card[data-id="${w.id}"]`);
+    card.querySelector(".mini i").style.width = (d/n*100)+"%";
+    card.querySelector(".cnt").textContent = `${d}/${n}`;
+  });
+  document.getElementById("overallBar").style.width = (total? done/total*100:0)+"%";
+  document.getElementById("overallTxt").textContent = `${done} of ${total} tasks checked`;
+}
+
+function applyFilter(){
+  document.querySelectorAll(".filters button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.f===filter));
+  document.querySelectorAll(".card").forEach(el=>{ el.hidden = filter!=="all" && el.dataset.o!==filter; });
+  document.querySelectorAll(".gantt .lbl, .gantt .track").forEach(el=>{
+    el.classList.toggle("row-dim", filter!=="all" && el.dataset.o!==filter);
+  });
+}
+
+function daysLeft(){
+  const now = new Date(); now.setHours(0,0,0,0);
+  const d = Math.max(0, Math.round((DUE - now)/864e5));
+  document.getElementById("daysLeft").textContent = d;
+}
+
+buildGantt(); buildCards(); updateProgress(); applyFilter(); daysLeft();
+document.querySelector(".filters").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  filter = b.dataset.f; store.set("rr-filter", filter); applyFilter();
+});
+</script>

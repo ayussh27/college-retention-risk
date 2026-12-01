@@ -16,5 +16,5 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
-      - name: Baselines run end to end (uses committed cohort.csv)
-        run: python -m src.run_all --skip-clean
+      - name: Full pipeline end to end, fast mode (uses committed cohort.csv)
+        run: python -m src.run_all --skip-clean --fast
