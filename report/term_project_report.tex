@@ -1,0 +1,809 @@
+\documentclass[11pt,letterpaper]{article}
+
+% ---- Formatting required by the course guidelines ----
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{mathptmx}            % Times
+\usepackage[T1]{fontenc}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\captionsetup{font=small,labelfont=bf}
+
+% Section numbering: I, A, 1
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\renewcommand{\thesubsubsection}{\arabic{subsubsection}}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{2.2ex plus .5ex}{1.2ex}{\normalfont\large\bfseries\centering\MakeUppercase}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{1.8ex plus .4ex}{0.8ex}{\normalfont\bfseries}}
+\renewcommand{\subsubsection}{\@startsection{subsubsection}{3}{0pt}{1.4ex plus .3ex}{0.5ex}{\normalfont\itshape\bfseries}}
+\makeatother
+
+\newcommand{\pts}{\,pts}
+\setlength{\parindent}{0.3in}
+\setlength{\parskip}{0pt}
+
+% Listings: Courier, single spacing
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,
+  frame=single,numbers=left,numberstyle=\tiny,xleftmargin=1.5em,showstringspaces=false,
+  keywordstyle=\bfseries,language=Python,aboveskip=0.8em,belowskip=0.8em}
+
+\begin{document}
+
+% =================== TITLE PAGE ===================
+\begin{titlepage}
+\thispagestyle{empty}
+\singlespacing
+\noindent{\normalsize\bfseries EECE-5644\hfill Machine Learning and Pattern Recognition\hfill 2026-FALL\par}
+\vspace{2.3in}
+\begin{center}
+{\LARGE\bfseries Which Colleges Are at Risk?\\[4pt]Predicting First-Year Student Retention\\at US Four-Year Institutions\par}
+\end{center}
+\vspace{3.2in}
+\begin{center}
+{\Large Project Group 18\par}
+{\large Ayussh Srivastav\par}
+{\large Meghana Coca\par}
+{\normalsize December 12, 2026\par}
+\end{center}
+\vfill
+\begin{center}
+{\large\bfseries Department of Electrical and Computer Engineering\\Northeastern University\par}
+\end{center}
+\vspace{0.4in}
+\end{titlepage}
+
+\pagestyle{plain}
+\setcounter{page}{1}
+
+% =================== ABSTRACT ===================
+\begin{center}{\large\bfseries ABSTRACT}\end{center}
+\noindent
+Nearly one in three US first-year students does not return to the college where they started. Using the
+October 2026 College Scorecard release, we predict first-year retention for 1,737 four-year colleges from 25
+institutional characteristics and flag colleges in the bottom quartile. Nested cross-validation compares six
+regressors and five classifiers. On 348 held-out colleges, an RBF support vector regressor achieves a mean absolute
+error of 6.1 percentage points, and a calibrated gradient-boosting classifier achieves ROC-AUC 0.885. A cost-sensitive
+Bayes rule catches 84\% of at-risk colleges. Student-mix variables carry the most signal; errors concentrate in very small colleges.
+\clearpage
+
+% =================== INTRODUCTION ===================
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+First-year retention, the share of first-time, full-time students who return for a second year, is the earliest
+institution-level warning that students may not finish their degrees. It also matters for the institutions themselves:
+tuition revenue, accreditation, and public rankings all depend on it. Retention is far from uniform. In our cohort, the
+middle half of four-year colleges retain between roughly 67\% and 84\% of their entering students, and a small number retain
+fewer than half. National reports from the National Student Clearinghouse show that a substantial share of students do not persist to a second year~[1], and the economics literature links institutional resources and selectivity to completion~[3].
+At the same time, a wave of work on predicting academic success concentrates on individual students inside one institution~[4].
+Far less attention is paid to the question that policymakers, accreditors, and prospective students more often face: given only what a college
+publicly reports, how well can we anticipate how well it retains students, and can we reliably identify the colleges that are most at risk?
+
+We study this question using the US Department of Education \emph{College Scorecard}~[2], a public institution-level
+dataset. Our analysis is organized around three research questions.
+\begin{enumerate}
+  \item \textbf{Predictability.} How well can retention be predicted from a college's reported profile, and which groups of features matter most?
+  \item \textbf{Decisions.} How should a predicted probability of being at risk be turned into a flag when missing an at-risk college is more costly than a false alarm?
+  \item \textbf{Robustness and fairness.} Do the models work equally well across institution types and sizes, and without race/ethnicity features?
+\end{enumerate}
+
+\noindent\textbf{Contributions.} (i) A leakage-controlled pipeline that builds an analysis cohort of 1,737 colleges from 3,379 raw
+variables, with a held-out test set that was scored once. (ii) A nested cross-validation comparison of six regression and
+five classification algorithms, including a paired significance test between the selected models and their competitors. (iii) Five
+experiments (E1--E5) covering feature-group ablation, removal of sensitive features, cost-sensitive Bayes decisions, robustness checks, and error
+analysis. (iv) An interactive website that serves the final models for college lookup, what-if scenarios, and watchlist building.
+The analysis is at the institution level; it identifies associations, not causes, and it does not predict
+individual students.
+
+\noindent\textbf{Report structure.} Section~I describes the data, exploratory analysis, and preprocessing. Section~II
+presents the methodology: algorithms, mathematical formulation, hyperparameter selection, and validation. Section~III reports results, including
+the model comparison, experiments E1--E5, test-set performance, and failure cases. Section~IV discusses the findings and lessons learned
+and proposes future improvements. The Conclusions summarize the project, followed by the team contributions, references, and appendix.
+
+% =================== I. DATA DESCRIPTION ===================
+\section{Data Description}
+
+\subsection{Source and Cohort}
+
+The data come from the College Scorecard \emph{Most Recent Institution-Level Data} file, October 15, 2026 release~[2]. The file contains
+6,278 institutions and 3,379 variables compiled from IPEDS, federal student-aid records, and tax data. We keep
+predominantly bachelor's-degree institutions (\texttt{PREDDEG}\,=\,3) that report first-time, full-time retention (\texttt{RET\_FT4}), which
+gives 1,805 colleges. The 68 colleges that report retention of exactly 0\% or 100\% are small or unusual (for example, institutions
+with only a few dozen entering students), so we exclude them from the main analysis but retain them, flagged, for a robustness check (E4). The \textbf{analysis cohort has 1,737 colleges}.
+
+The unit of analysis is a college, with one row per institution. The regression target is the retention rate \texttt{RET\_FT4}, with
+mean 0.745 and median 0.759. The classification target is \emph{at risk}, defined as retention at or below 0.6734, the
+25th percentile of the \emph{training} split (so about one quarter of training colleges are at risk by construction).
+
+\subsection{Features}
+
+We use 25 institution-level features grouped into five families (Table~\ref{tab:features}). The grouping is fixed in advance and
+used for the ablation experiment E1. Outcome variables measured \emph{after} entry (completion, earnings, debt, and repayment) are
+never used as inputs: a prefix blocklist in \texttt{src/config.py} is enforced by an assertion in the cleaning code and by unit tests.
+
+\begin{table}[ht]
+\centering
+\small
+\singlespacing
+\caption{Model inputs, in five groups. Missing percentages are from the Scorecard data dictionary for the full 1,805-college cohort.}
+\label{tab:features}
+\begin{tabular}{llp{2.5in}r}
+\toprule
+\textbf{Group} & \textbf{Variable} & \textbf{Description} & \textbf{Missing \%} \\
+\midrule
+Admissions & ADM\_RATE & Admission rate & 11.5 \\
+ & SAT\_AVG & Average SAT-equivalent score & 42.0 \\
+\addlinespace
+Cost \& spending & COSTT4\_A & Average cost of attendance & 2.2 \\
+ & TUITIONFEE\_IN & In-state tuition and fees & 0.5 \\
+ & TUITFTE & Net tuition revenue per FTE student & 0.1 \\
+ & INEXPFTE & Instructional spending per FTE student & 0.1 \\
+ & AVGFACSAL & Average faculty salary (monthly) & 1.4 \\
+ & PFTFAC & Share of faculty full-time & 4.7 \\
+\addlinespace
+Student mix & PCTPELL & Share of undergraduates with a Pell Grant & 0.3 \\
+ & PCTFLOAN & Share receiving a federal loan & 0.3 \\
+ & UG25ABV & Share aged 25 and over & 2.0 \\
+ & PPTUG\_EF & Share part-time & 0.0 \\
+ & PAR\_ED\_PCT\_1STGEN & Share first-generation & 9.4 \\
+ & UGDS & Undergraduate enrollment & 0.0 \\
+\addlinespace
+Demographics & UGDS\_WHITE/BLACK/HISP/ & Race/ethnicity shares of enrollment (6) & 0.0 \\
+ & ASIAN/2MOR/NRA & & \\
+ & UGDS\_WOMEN & Share of enrollment who are women & 0.0 \\
+\addlinespace
+Institution type & CONTROL, REGION, & Public / private nonprofit / for-profit; & 0.0 \\
+ & LOCALE\_TYPE, HBCU & IPEDS region; city/suburb/town/rural; HBCU flag & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Exploratory Data Analysis}
+
+Exploration used the training split only. Figure~\ref{fig:dist} shows the distribution of retention. It is left-skewed, with a
+long tail of low-retention colleges and a pile-up of colleges above 90\%. Public, private nonprofit, and for-profit colleges
+differ markedly in location and spread: for-profit colleges are concentrated in the lower tail, and 61\% of
+the 70 for-profit colleges in the training split are at risk, compared with 25\% of private nonprofits and 19\% of public colleges.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/figures/retention_distribution.png}
+\caption{Distribution of first-year retention in the training split (left) and by institutional control (right), with the at-risk cut-off (bottom quartile, retention $\le$ 0.6734).}
+\label{fig:dist}
+\end{figure}
+
+Figure~\ref{fig:corr} ranks features by Spearman correlation with retention. The strongest single signal is the average SAT score
+($\rho\approx+0.8$), followed by instructional spending and faculty salary (positive) and by first-generation share, share aged 25+, and Pell share (negative).
+Figure~\ref{fig:rel} shows three of these relationships: retention falls with the Pell share, rises almost linearly
+with SAT score, and rises with enrollment on a log scale, with much greater spread at small colleges.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.5\textwidth]{../results/figures/feature_correlations.png}
+\caption{Spearman correlation of each numeric feature with retention (training split), colored by feature group.}
+\label{fig:corr}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/key_relationships.png}
+\caption{Retention against Pell share, average SAT score, and enrollment (log scale), colored by institutional control.}
+\label{fig:rel}
+\end{figure}
+
+Four findings from the EDA shaped the modelling.
+\begin{itemize}
+  \item \textbf{Missing SAT is informative.} 42\% of colleges report no SAT average (open-admission and test-optional colleges), and they retain 0.685 on average against 0.787 for those that do report it. Simple imputation would discard this signal, so we add missing-value indicators.
+  \item \textbf{Small colleges are noisy.} Retention varies about twice as much at colleges with 500 or fewer undergraduates, because a handful of students can move the rate by several points.
+  \item \textbf{Features overlap heavily.} SAT, Pell share, first-generation share, spending, and salary are strongly intercorrelated, which foreshadows the ablation results in Section~III.
+  \item \textbf{Timing.} Retention describes the Fall 2023 entering cohort, whereas most features describe Fall 2024 or the 2024--25 year. The models therefore relate a college's \emph{current} profile to its \emph{recent} retention; they are not forecasts from information available before the cohort enrolled.
+\end{itemize}
+
+\subsection{Preprocessing}
+
+Cleaning handled several data quirks: values marked \texttt{PrivacySuppressed} were treated as missing; faculty salary is reported
+\emph{per month}, which is documented in the data dictionary; the first-generation share dates from 2015--17 for some colleges;
+and the \texttt{PBI}/\texttt{HSI} flag columns are empty in this release and were dropped. After cleaning, the cohort was split once, \emph{stratified by retention
+quartile}, into 1,389 training (80\%) and 348 test (20\%) colleges, with seed 42. The test split was not read again until the single final evaluation.
+
+All feature transformations live inside scikit-learn pipelines and are fitted \emph{within each cross-validation fold}, never on held-out rows:
+(i) median imputation with an indicator column for each feature that has missing values; (ii) $\log(1+x)$ for three heavily right-skewed
+variables (enrollment, net tuition revenue, instructional spending) for linear, kernel, and neural models;
+(iii) standardization to zero mean and unit variance for these same models; and (iv) one-hot encoding of control, region, and locale. Tree-based
+models receive imputed, unscaled values since they are invariant to monotone transforms.
+
+% =================== II. METHODOLOGY ===================
+\section{Methodology}
+
+Figure~\ref{fig:flow} summarizes the pipeline from raw data to the final decision rule. This section describes the algorithms, their
+mathematical formulation, how hyperparameters were chosen, and the validation strategy.
+
+\begin{figure}[ht]
+\centering
+\singlespacing
+\begin{tikzpicture}[node distance=0.55cm and 0.6cm,
+  box/.style={rectangle,draw,rounded corners,align=center,minimum height=0.95cm,text width=2.35cm,font=\scriptsize},
+  arr/.style={-{Stealth[length=2mm]},thick}]
+\node[box] (raw) {College Scorecard\\6,278 $\times$ 3,379};
+\node[box,right=of raw] (clean) {Cleaning \&\\cohort filter\\1,737 colleges};
+\node[box,right=of clean] (split) {Stratified split\\1,389 train /\\348 test};
+\node[box,right=of split] (prep) {Preprocessing\\(inside each fold)};
+\node[box,below=0.9cm of prep] (cv) {M1: nested CV\\6 regressors,\\5 classifiers};
+\node[box,left=of cv] (exp) {E1--E5\\experiments};
+\node[box,left=of exp] (final) {Final models\\SVR + calibrated\\boosting};
+\node[box,below=0.9cm of final] (bayes) {Bayes decision\\rule, $p>0.25$};
+\node[box,right=of bayes] (test) {Single test-set\\evaluation};
+\node[box,right=of test] (web) {Retention Risk\\website};
+\draw[arr] (raw)--(clean); \draw[arr] (clean)--(split); \draw[arr] (split)--(prep);
+\draw[arr] (prep)--(cv); \draw[arr] (cv)--(exp); \draw[arr] (exp)--(final);
+\draw[arr] (final)--(bayes); \draw[arr] (bayes)--(test); \draw[arr] (test)--(web);
+\end{tikzpicture}
+\caption{Project pipeline. Everything above the ``Single test-set evaluation'' box uses the training split only.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Algorithms and Mathematical Formulation}
+
+Let $\mathbf{x}_i\in\mathbb{R}^d$ be the preprocessed feature vector of college $i$, $y_i\in[0,1]$ its retention rate, and
+$z_i=\mathbb{1}[y_i\le\tau]$ its at-risk label, where $\tau=0.6734$.
+
+\subsubsection{Regression}
+\textbf{Ridge}~\cite{hoerl1970} and \textbf{lasso}~\cite{tibshirani1996} fit a linear model by minimizing
+\begin{equation}
+\frac{1}{n}\sum_{i=1}^{n}\bigl(y_i-\mathbf{w}^\top\mathbf{x}_i-b\bigr)^2+\alpha\,\|\mathbf{w}\|_q^q,\qquad q=2\ (\text{ridge}),\ q=1\ (\text{lasso}).
+\end{equation}
+\textbf{Support vector regression}~\cite{smola2004} with an RBF kernel $k(\mathbf{x},\mathbf{x}')=\exp(-\gamma\|\mathbf{x}-\mathbf{x}'\|^2)$
+minimizes $\tfrac12\|\mathbf{w}\|^2 + C\sum_i(\xi_i+\xi_i^*)$ subject to $|y_i - f(\mathbf{x}_i)|\le\varepsilon+\xi_i$ (and the symmetric constraint), so that errors smaller than $\varepsilon$ are not penalized; the prediction is $f(\mathbf{x})=\sum_i(\alpha_i-\alpha_i^*)k(\mathbf{x}_i,\mathbf{x})+b$.
+\textbf{Random forests}~\cite{breiman2001} average $B=200$ decision trees grown on bootstrap samples, each split considering a random fraction of the features.
+\textbf{Gradient boosting}~\cite{friedman2001} builds an additive model $F_M(\mathbf{x})=\sum_{m=1}^{M}\nu\,h_m(\mathbf{x})$ in which each tree $h_m$ is fitted to the negative gradient of the loss at $F_{m-1}$; we use histogram-based trees with learning rate $\nu$.
+Finally, a small \textbf{multilayer perceptron} with ReLU units and $\ell_2$ weight decay serves as a neural baseline.
+
+\subsubsection{Classification}
+\textbf{Logistic regression} models $P(z=1\mid\mathbf{x})=\sigma(\mathbf{w}^\top\mathbf{x}+b)$ with an $\ell_2$ penalty of strength $1/C$. We also compare an \textbf{RBF-kernel SVM}~\cite{cortes1995},
+a \textbf{random forest}, \textbf{gradient boosting}, and an \textbf{MLP}. The raw scores of the boosted model are not calibrated probabilities, so we apply
+\textbf{isotonic regression}~\cite{niculescu2005,zadrozny2002}, which fits a monotone non-decreasing map $g$ from score to probability by minimizing $\sum_i(z_i-g(s_i))^2$ over a 5-fold cross-fitted set of scores.
+
+\subsubsection{Cost-sensitive Bayes decision rule}
+Let a false alarm (flagging a college that is not at risk) cost $C_{FP}$ and a miss cost $C_{FN}$. For a college with calibrated risk $p=P(z=1\mid\mathbf{x})$, the expected cost of
+flagging is $(1-p)\,C_{FP}$ and of not flagging is $p\,C_{FN}$~\cite{duda2001,elkan2001}. The Bayes-optimal rule flags the college if and only if
+\begin{equation}
+p>\frac{C_{FP}}{C_{FP}+C_{FN}}=\frac{1}{1+r},\qquad r=\frac{C_{FN}}{C_{FP}}.
+\end{equation}
+At $r=1$ this is the familiar threshold of 0.5; at $r=3$ it is 0.25, and at $r=10$ it is $0.09$. This rule is optimal only when $p$ is well calibrated, which is why calibration precedes thresholding.
+The expected cost per college under threshold $t$ is $\bigl(\mathrm{FP}(t)+r\,\mathrm{FN}(t)\bigr)/n$.
+Algorithm~\ref{alg:bayes} gives the procedure.
+
+\begin{algorithm}[ht]
+\singlespacing
+\small
+\caption{Calibrated cost-sensitive risk flagging}
+\label{alg:bayes}
+\KwIn{training data $(X,z)$, cost ratio $r$, new colleges $X'$}
+\KwOut{risk probabilities $\hat p$ and flags $\hat z$ for $X'$}
+Fit boosted classifier $f$ on $X$ with tuned hyperparameters\;
+Obtain cross-fitted scores $s_i$ with $K=5$ folds; fit isotonic map $g$ on $\{(s_i,z_i)\}$\;
+$t\leftarrow 1/(1+r)$\;
+\For{each college $x'\in X'$}{
+  $\hat p\leftarrow g(f(x'))$\;
+  $\hat z\leftarrow \mathbb{1}[\hat p>t]$\;
+}
+\end{algorithm}
+
+\subsection{Validation Strategy}
+
+Model selection and tuning use \textbf{nested cross-validation}~\cite{varma2006}. An outer loop of repeated 5-fold cross-validation (3 repeats, giving 15 folds; stratified by the
+at-risk label for classification) estimates generalization. Inside each outer training fold, an inner 3-fold grid search selects
+hyperparameters, so the outer scores are not inflated by tuning on the same rows. Regression candidates are ranked by MAE; classification candidates by ROC-AUC.
+After selection, the winning configuration of each model is re-tuned once by 5-fold grid search on the full training split (Algorithm~\ref{alg:nested}).
+The held-out test set is used exactly once, for the chosen models, after all choices are written to \texttt{results/final\_config.json}. Test
+intervals are 2,000-sample bootstrap 95\% intervals over colleges.
+
+\begin{algorithm}[ht]
+\singlespacing
+\small
+\caption{Nested cross-validation model comparison (M1)}
+\label{alg:nested}
+\KwIn{training split $(X,y)$; candidate models $\mathcal{M}$ with grids $\mathcal{G}_m$}
+\KwOut{outer scores per model; tuned hyperparameters per model; chosen model}
+\ForEach{model $m\in\mathcal{M}$}{
+  \For{each of 15 outer folds $(\text{tr},\text{te})$}{
+    $\theta^\star\leftarrow$ best of $\mathcal{G}_m$ by 3-fold CV on $\text{tr}$ (preprocessing refit in every inner fold)\;
+    Refit $m(\theta^\star)$ on $\text{tr}$; record score on $\text{te}$\;
+  }
+  Summarize mean and standard deviation of the 15 scores\;
+  $\theta_m\leftarrow$ best of $\mathcal{G}_m$ by 5-fold CV on all training data\;
+}
+Choose $m^\star=\arg\min$ MAE (regression) or $\arg\max$ ROC-AUC (classification)\;
+\end{algorithm}
+
+\subsection{Hyperparameter Selection}
+
+Each model has a small grid (Appendix~\ref{app:hp}). Ridge and logistic regression search $11$ log-spaced regularization strengths, lasso searches
+$9$ values from $10^{-5}$ to $10^{-1}$; the SVR searches $C\in\{0.1,0.3,1,3\}$, $\varepsilon\in\{0.01,0.03\}$, and two kernel widths; random forests search the
+fraction of features per split and minimum leaf size; boosting searches learning rate, leaf count, minimum leaf size, and $\ell_2$ regularization; and the MLP searches the architecture and weight decay. Small grids are deliberate: with 1,389 training colleges, wide grids would overfit the inner folds. The
+chosen values are summarized in Table~\ref{tab:hp} in the appendix.
+
+\subsection{Metrics}
+
+For regression we report mean absolute error (MAE, in percentage points of retention), RMSE, and $R^2$. For classification we report ROC-AUC, average
+precision (the area under the precision--recall curve, more informative than AUC at a 25\% base rate), precision, recall, F1, the Brier score, and the expected cost defined above.
+
+% =================== III. RESULTS ===================
+\section{Results}
+
+\subsection{Baselines and Model Comparison (M1)}
+
+Before tuning, we established baselines on the training split: predicting the mean gives an MAE of 10.5 points and $R^2\approx0$, and a prior-only classifier gives an AUC of 0.50.
+An untuned ridge regression reduces the error to 6.13 points, and an untuned random forest to 5.86 points. Tables~\ref{tab:reg} and~\ref{tab:clf} report the nested cross-validation results for the tuned models.
+
+\begin{table}[ht]
+\centering
+\small
+\singlespacing
+\caption{Regression, nested cross-validation (mean $\pm$ std over 15 outer folds). Best MAE in bold.}
+\label{tab:reg}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{MAE (pts)} & \textbf{RMSE (pts)} & \textbf{$R^2$} \\
+\midrule
+Predict the mean & $10.50\pm0.52$ & 13.78 & $-0.006$ \\
+Ridge & $6.09\pm0.25$ & 8.79 & 0.590 \\
+Lasso & $6.11\pm0.27$ & 8.83 & 0.586 \\
+\textbf{SVR (RBF)} & $\mathbf{5.67\pm0.32}$ & 8.65 & 0.604 \\
+Random forest & $5.81\pm0.30$ & 8.57 & 0.611 \\
+Gradient boosting & $5.88\pm0.28$ & 8.71 & 0.597 \\
+MLP & $7.15\pm0.65$ & 10.50 & 0.413 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\small
+\singlespacing
+\caption{At-risk classification, nested cross-validation (mean $\pm$ std). Best ROC-AUC in bold.}
+\label{tab:clf}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{ROC-AUC} & \textbf{Avg.\ precision} & \textbf{F1} & \textbf{Recall at 0.5} \\
+\midrule
+Prior (baseline) & 0.500 & 0.250 & 0.00 & 0.00 \\
+Logistic regression & $0.895\pm0.013$ & 0.708 & 0.631 & 0.569 \\
+SVM (RBF) & $0.898\pm0.014$ & 0.731 & 0.660 & 0.619 \\
+Random forest & $0.902\pm0.015$ & 0.734 & 0.664 & 0.610 \\
+\textbf{Gradient boosting} & $\mathbf{0.904\pm0.011}$ & 0.734 & 0.676 & 0.644 \\
+MLP & $0.880\pm0.032$ & 0.686 & 0.604 & 0.564 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/figures/model_comparison.png}
+\caption{Cross-validated comparison of tuned models for regression (left) and classification (right).}
+\label{fig:comp}
+\end{figure}
+
+Every model except the MLP removes 42--46\% of the error of the mean predictor. The non-linear models are separated from ridge by roughly 0.2--0.4 points of MAE and from one another by less than one standard deviation.
+The MLP is both the least accurate and the least stable model on 1,389 rows.
+
+\subsubsection{Statistical significance}
+\label{sec:sig}
+Differences of a few tenths of a point are within fold-to-fold noise, so we test them. Using identical 5$\times$3 folds and the tuned hyperparameters, we apply the Nadeau--Bengio corrected resampled $t$-test~\cite{nadeau2003}, which inflates the variance of the paired fold differences to
+account for overlapping training sets. Table~\ref{tab:sig} gives the results.
+
+\input{sig_table.tex}
+
+\subsection{E1: Which Feature Groups Carry the Signal?}
+
+For the best linear and best tree model of each task, we refit with each feature group removed and with each group alone (Table~\ref{tab:e1}, Figure~\ref{fig:e1}).
+
+\begin{table}[ht]
+\centering
+\small
+\singlespacing
+\caption{E1 feature-group ablation, random forest regression (cross-validated). $\Delta R^2$ is relative to the full 25-feature model ($R^2=0.614$).}
+\label{tab:e1}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Group} & \textbf{Features} & \textbf{$\Delta R^2$ when removed} & \textbf{$R^2$ alone} & \textbf{MAE alone (pts)} \\
+\midrule
+Student mix & 6 & $-0.056$ & 0.540 & 6.62 \\
+Demographics & 7 & $-0.015$ & 0.453 & 7.21 \\
+Admissions & 2 & $-0.012$ & 0.263 & 8.34 \\
+Institution type & 4 & $-0.004$ & 0.141 & 9.64 \\
+Cost \& spending & 6 & $+0.002$ & 0.398 & 7.41 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/e1_ablation.png}
+\caption{E1: change in performance when each feature group is removed (left of each panel) or used alone.}
+\label{fig:e1}
+\end{figure}
+
+\textbf{Student mix} (Pell share, loans, share aged 25+, part-time share, first-generation share, and enrollment) is the only group whose removal clearly hurts ($\Delta R^2=-0.056$ for the forest, $-0.063$ for ridge; $\Delta\text{AUC}=-0.016$ for logistic regression), and on its own it nearly matches the full model ($R^2=0.540$ against 0.614).
+Cost and spending variables are informative alone ($R^2=0.40$) but redundant given the other groups. Because the groups overlap, removing any single one typically costs little; the ablation tells us about \emph{unique} rather than total information.
+
+\subsection{E2: Without Sensitive Features}
+
+Race/ethnicity shares and the share of women are legally and ethically sensitive. We refit the selected models without these seven features and also break errors down by institution type using out-of-fold predictions (Table~\ref{tab:e2}, Figure~\ref{fig:e2}).
+
+\begin{table}[ht]
+\centering
+\small
+\singlespacing
+\caption{E2: all features versus without the seven demographic features (cross-validated).}
+\label{tab:e2}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Features} & \textbf{MAE (pts)} & \textbf{$R^2$} & \textbf{ROC-AUC} & \textbf{Avg.\ prec.} \\
+\midrule
+All 25 & 5.58 & 0.618 & 0.909 & 0.745 \\
+Without race/ethnicity and share women (18) & 5.88 & 0.592 & 0.888 & 0.693 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Removing demographics costs 0.3 points of MAE and 0.021 of AUC: a real but modest loss. Group differences are much larger than feature-set differences.
+MAE is 4.2 points at public colleges, 5.7 at private nonprofits, and 13.2 at for-profits (where 61\% of colleges are at risk), and 8.4 at HBCUs against 5.4 elsewhere. These gaps persist with or
+without the sensitive features. Mean signed error is within 0.8 points for every control type and for every region with at least 100 colleges, except the Southwest (+1.3). Whether to keep demographic inputs is therefore a policy choice, a few tenths of a point of accuracy traded against not
+conditioning on race or sex, rather than a fix for unequal performance.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.65\textwidth]{../results/figures/e2_groups.png}
+\caption{E2: out-of-fold MAE by institution group for the full and reduced feature sets.}
+\label{fig:e2}
+\end{figure}
+
+\subsection{E3: Cost-Sensitive Decisions}
+
+Isotonic calibration lowers the Brier score from 0.112 to 0.105 and moves the reliability curve onto the diagonal (Figure~\ref{fig:e3}, left), which is what allows a threshold to be read as a probability.
+Table~\ref{tab:e3} compares the Bayes threshold with the default 0.5 for five cost ratios.
+
+\begin{table}[ht]
+\centering
+\small
+\singlespacing
+\caption{E3: cross-validated expected cost per college and recall under the Bayes rule and under the default threshold of 0.5.}
+\label{tab:e3}
+\begin{tabular}{ccccccc}
+\toprule
+\textbf{$r=C_{FN}/C_{FP}$} & \textbf{Threshold} & \textbf{Cost, Bayes} & \textbf{Cost, 0.5} & \textbf{Saving} & \textbf{Recall, Bayes} & \textbf{Prec., Bayes} \\
+\midrule
+1 & 0.50 & 0.155 & 0.155 & 0\% & 64\% & 71\% \\
+2 & 0.33 & 0.207 & 0.246 & 16\% & 83\% & 63\% \\
+\textbf{3} & \textbf{0.25} & \textbf{0.238} & 0.336 & 29\% & 90\% & 58\% \\
+5 & 0.17 & 0.325 & 0.518 & 37\% & 93\% & 50\% \\
+10 & 0.09 & 0.377 & 0.971 & 61\% & 97\% & 44\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For comparison, ``flag everyone'' costs 0.749 regardless of $r$, and ``flag nobody'' costs $r\times0.25$. At a ratio of 3 the Bayes threshold lowers expected cost by 29\% relative to 0.5; at 10 it lowers cost by 61\% and catches 97\% of at-risk colleges at the price of 44\% precision.
+There is no free lunch: higher recall always means more false alarms, and the \emph{right} ratio is a judgment that the website exposes as a control.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/e3_decisions.png}
+\caption{E3: reliability of raw and calibrated probabilities (left) and expected cost against the cost ratio for each decision rule (right).}
+\label{fig:e3}
+\end{figure}
+
+\subsection{E4: Robustness}
+
+\begin{table}[ht]
+\centering
+\small
+\singlespacing
+\caption{E4: robustness checks (cross-validated on the training split).}
+\label{tab:e4}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Check} & \textbf{MAE (pts)} & \textbf{ROC-AUC} \\
+\midrule
+Main cohort (reference) & 5.66 & 0.905 \\
+Training with the 68 colleges at 0\%/100\% added & 5.94 & 0.898 \\
+Random seeds 0 / 1 / 2 & 5.56 / 5.70 / 5.68 & 0.905 / 0.901 / 0.900 \\
+\midrule
+$\le$ 500 undergraduates (206 colleges) & 11.59 & 0.841 \\
+501--2,000 (517) & 5.34 & 0.878 \\
+2,001--10,000 (480) & 4.16 & 0.915 \\
+$>$ 10,000 (186) & 3.27 & 0.982 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Results are stable across random seeds (MAE varies by $\pm0.07$ points). Adding the 68 extreme colleges to the training data makes predictions for regular colleges worse, supporting their exclusion. Accuracy improves steadily with size: MAE falls from 11.6 points for colleges with at most 500 undergraduates to 3.3 points above 10,000,
+and the AUC rises from 0.84 to 0.98. A college with a few dozen first-year students can swing 20 points from a handful of students, which is irreducible noise for any model that uses institutional features alone.
+
+\subsection{E5: Error Analysis and Interpretation}
+
+\textbf{Largest errors.} Eighteen of the 20 largest out-of-fold errors are at colleges with fewer than 3,000 undergraduates, and most have under 200 (small yeshivas, Bible colleges, and institutions that are closing or moving online). The model mostly \emph{over}-predicts them; for example, Millennia Atlantic University reports 4.4\% retention against a prediction of 71\%.
+The two exceptions are a large online for-profit with an unusually high reported rate and Tennessee State University, whose 33.5\% retention is far below the 74\% that its profile implies.
+
+\textbf{Permutation importance.} For retention, enrollment, first-generation share, SAT average, in-state tuition, and admission rate matter most; for the risk flag, enrollment, Black student share, tuition, and faculty salary lead (Figure~\ref{fig:imp}).
+Demographic shares rank high individually, but the group adds little beyond student mix (E1), consistent with the strong correlation among them. Importance is not causal: it shows what the model uses, not what a college could change.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/figures/e5_importance.png}
+\caption{E5: permutation importance of the top features, measured on held-out folds.}
+\label{fig:imp}
+\end{figure}
+
+\textbf{Partial dependence.} Predicted retention rises steadily with SAT average (about 72\% at 950 to 81\% at 1,500), falls with first-generation share (78\% at 14\% to 71\% at 52\%) and more gently with Pell share, and rises with instructional spending, steeply up to about \$10,000 per student and slowly after that (Figure~\ref{fig:pd}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\textwidth]{../results/figures/partial_dependence.png}
+\caption{E5: partial dependence of predicted retention on four key features (final regression model).}
+\label{fig:pd}
+\end{figure}
+
+\subsection{Final Test-Set Performance}
+
+The final models (SVR for retention; isotonic-calibrated boosting for risk with cost ratio 3 and threshold 0.25) were fitted on all 1,389 training colleges and scored once on the 348 held-out colleges (Table~\ref{tab:test}, Figure~\ref{fig:test}).
+
+\begin{table}[ht]
+\centering
+\small
+\singlespacing
+\caption{Held-out test performance with 2,000-sample bootstrap 95\% intervals, next to the cross-validation estimate.}
+\label{tab:test}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Metric} & \textbf{Test} & \textbf{95\% CI} & \textbf{CV estimate} \\
+\midrule
+MAE (pts) & 6.09 & 5.29--7.01 & 5.67 \\
+RMSE (pts) & 10.19 & 8.21--12.50 & 8.65 \\
+$R^2$ & 0.491 & 0.340--0.625 & 0.604 \\
+ROC-AUC & 0.885 & 0.848--0.918 & 0.904 \\
+Average precision & 0.698 & 0.604--0.792 & 0.734 \\
+Brier score & 0.117 & 0.097--0.137 & 0.105 \\
+Recall at threshold 0.25 & 84\% & 76--91\% & 90\% \\
+Precision at threshold 0.25 & 56\% & 47--65\% & 58\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.42\textwidth]{../results/figures/test_predicted_vs_actual.png}
+\caption{Predicted against actual retention on the 348 held-out colleges.}
+\label{fig:test}
+\end{figure}
+
+Every cross-validation estimate lies inside its test-set interval, as expected for a single sample of 348. Test $R^2$ is lower than the cross-validation value because a few test colleges with extreme retention dominate the squared error; MAE, which is less sensitive to them, drops far less (6.1 against 5.7).
+The flagged share on the test set is 37\%.
+
+\subsection{Failure Cases and Limitations}
+
+The models fail in three recognizable ways. First, \textbf{very small colleges}: MAE exceeds 11 points for colleges with at most 500 undergraduates, and predictions carry wide uncertainty (E4, E5).
+Second, \textbf{for-profit colleges and HBCUs}, where MAE is 13.2 and 8.4 points and $R^2$ is only 0.18 and 0.33, so institutional characteristics explain much less of their retention (E2).
+Third, \textbf{atypical or transitioning institutions} (closures, online conversions, specialized religious colleges) whose reported retention reflects circumstances not captured by any of the 25 inputs.
+In addition, the risk flag is deliberately generous at a 3:1 cost ratio: 44\% of flagged colleges are not at risk, and about one in six at-risk colleges is still missed.
+
+% =================== IV. DISCUSSION ===================
+\section{Discussion}
+
+\subsection{Interpretation}
+
+A college's public profile predicts its first-year retention to within about six percentage points and identifies bottom-quartile colleges with an AUC near 0.89 on unseen data. This is a strong
+result for an institution-level model with 25 inputs, but it is also bounded: about 40--50\% of the variance in retention is not explained by anything the Scorecard reports, and for small colleges it is mostly noise.
+The partial dependence curves match intuition from the higher-education literature~[3]: colleges that enroll more first-generation, older, and Pell-eligible students retain fewer students, and colleges that are more selective or spend more on instruction retain more.
+But all of these are \emph{associations}. A college cannot raise retention by raising its SAT average in a simulator, and a high first-generation share is a marker of student need, not a cause of departure.
+
+\subsection{Why Some Methods Worked Better}
+
+\textbf{Non-linear models beat linear ones, but only slightly.} SVR, random forest, and gradient boosting improve on ridge by roughly 0.2--0.4 points of MAE, and the corrected $t$-test (Section~III-A) shows how much of this gap is distinguishable from noise.
+The features are mostly smoothly related to retention (Figure~\ref{fig:rel}), so a regularized linear model is already a strong baseline, and the extra flexibility of trees and kernels plausibly helps only with saturation effects (such as spending beyond \$10,000 per student) and interactions with institution type.
+\textbf{The MLP underperformed} because 1,389 rows and several dozen preprocessed inputs are too few to train a network reliably: its fold-to-fold standard deviation is twice that of the other models.
+\textbf{Boosting was the best classifier} but by a margin well inside its standard deviation; at a 25\% base rate and 1,389 rows, the choice among AUC-0.90 classifiers matters far less than calibration and the decision threshold.
+The largest gains in this project came not from model choice, but from (i) the student-mix features, (ii) missing-value indicators, (iii) excluding the 68 extreme colleges, and (iv) calibrated thresholding.
+
+\subsection{Lessons Learned}
+
+\begin{itemize}
+  \item \textbf{Guard the test set.} Writing all choices to a configuration file before scoring made it impossible to quietly adapt to the test set. The test results are lower than the cross-validation results, as is typical, but the cross-validation estimates fall within the intervals.
+  \item \textbf{Look at the data before the model.} Learning that SAT is missing for 42\% of colleges, and that those colleges retain fewer students, mattered more than any hyperparameter.
+  \item \textbf{Report decisions, not only scores.} AUC does not say where to put the threshold. Expressing the problem as a loss matrix turns a vague ``flag the risky ones'' into a quantified trade-off.
+  \item \textbf{Fairness analyses are about gaps, not just inputs.} Removing sensitive features changed accuracy slightly, but the larger gaps between institution types did not close. Dropping a column is not a substitute for examining group-wise error.
+  \item \textbf{Plan for slippage.} Modelling and the experiments ran later than the original schedule and had to be re-planned day by day in December.
+\end{itemize}
+
+\subsection{Future Improvements}
+
+\begin{enumerate}
+  \item \textbf{Panel data.} Using several Scorecard releases would allow genuine forecasting (features from year $t$ predicting retention in year $t+1$) and remove the timing mismatch.
+  \item \textbf{Uncertainty for small colleges.} Hierarchical or Bayesian shrinkage, or conformal prediction intervals whose width grows as enrollment falls, would convey the noise that our point predictions hide.
+  \item \textbf{Separate models by sector.} For-profit colleges and HBCUs have different error profiles and may need dedicated models or additional features.
+  \item \textbf{Causal methods.} If the goal is to guide interventions, quasi-experimental designs are needed; our associations should not be used to justify policy changes.
+  \item \textbf{Better costs.} The 3:1 ratio is an assumption. A stakeholder study could elicit real costs for outreach and for undetected risk.
+\end{enumerate}
+
+% =================== CONCLUSIONS ===================
+\section*{Conclusions}
+\addcontentsline{toc}{section}{Conclusions}
+
+We built and evaluated a leakage-controlled machine-learning pipeline that predicts the first-year retention rate of US four-year colleges from 25 publicly reported characteristics and flags colleges in the bottom quartile of retention.
+On 348 colleges held out until the very end, the selected SVR predicts retention with a mean absolute error of 6.1 percentage points (95\% CI 5.3--7.0), and the calibrated gradient-boosting classifier ranks at-risk colleges with an AUC of 0.885 (0.848--0.918).
+Who a college enrolls (its student mix) carries the most signal that the other feature groups cannot replace. Removing race/ethnicity features costs only 0.3 points of MAE, whereas error gaps between institution types and sizes are an order of magnitude larger and persist either way.
+
+The practical contribution is the move from scores to decisions. With calibrated probabilities and an explicit cost ratio, a Bayes threshold of 0.25 catches 84\% of at-risk test colleges and cuts the expected cost by 29\% relative to the default threshold in cross-validation (61\% at a ratio of 10). We delivered this in an interactive website that lets a user look up any of 1,805 colleges, explore what-if scenarios, and set the cost ratio to produce a downloadable watchlist.
+The main limitations are that the analysis is associative rather than causal, that retention and features come from slightly different years, and that predictions for colleges with fewer than 500 undergraduates are noisy. These point to the future work above: panel data, uncertainty-aware intervals for small colleges, and causal designs for intervention.
+
+% =================== CONTRIBUTIONS ===================
+\section*{Contribution of Each Team Member}
+\vspace{-0.3em}
+\addcontentsline{toc}{section}{Contribution of Each Team Member}
+
+The project had two members, with the following division of focus.
+
+\textbf{Ayussh Srivastav:} data preparation, pipelines, and model training. Per the project roadmap, he led the repository setup, the cleaning pipeline, the data dictionary and cohort review, and the baselines (Oct.\ 18--24), and the tuning of the SVR/SVM, random forest, and boosting models, the model comparison, and the at-risk classifier (Nov.\ 8--21).
+
+\textbf{Meghana Coca:} evaluation, decision-theory and fairness analyses, and report editing. Per the roadmap, she led the ridge/lasso tuning and the feature-group ablation E1 (Oct.\ 25--Nov.\ 7), and the experiments E2 (sensitive features), E3 (cost-sensitive Bayes decisions), E4 (robustness), and E5 (error analysis) (Nov.\ 8--28).
+
+\textbf{Shared work.} Both members did the literature review, data exploration, and proposal (Oct.\ 4--17), and worked together on the final models, figures, the Retention Risk website, and the report draft (from Dec.\ 1). Both members review all code and results.
+
+\textbf{Workflow and group dynamics.} We pulled before starting work, used one git branch per task, ran the test suite (21 tests, also run by CI on every push) before pushing, and had the other member review each pull request before merging to \texttt{main}. Modelling and E1--E5 slipped past the original schedule, so the remaining work was re-planned day by day from December 1 and both members worked on it in parallel. This section was drafted together and approved by both members.
+
+% =================== REFERENCES ===================
+\begin{thebibliography}{99}
+\singlespacing
+\footnotesize
+\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}
+\bibitem{nsc} National Student Clearinghouse Research Center, ``Persistence and Retention,'' Fall 2022 starting cohort, 2024. [Online]. Available: \url{https://nscresearchcenter.org}
+\bibitem{scorecard} US Department of Education, ``College Scorecard institution-level data and technical documentation.'' [Online]. Available: \url{https://collegescorecard.ed.gov/data/}
+\bibitem{bound2010} J.~Bound, M.~F.~Lovenheim, and S.~Turner, ``Why have college completion rates declined?'' \emph{Amer.\ Econ.\ J.: Appl.\ Econ.}, vol.~2, no.~3, pp.~129--157, 2010.
+\bibitem{alyahyan2020} E.~Alyahyan and D.~D{\"u}{\c{s}}teg{\"o}r, ``Predicting academic success in higher education: literature review and best practices,'' \emph{Int.\ J.\ Educ.\ Technol.\ Higher Educ.}, vol.~17, no.~1, art.~3, 2020.
+\bibitem{pedregosa2011} F.~Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{J.\ Mach.\ Learn.\ Res.}, vol.~12, pp.~2825--2830, 2011.
+\bibitem{zadrozny2002} B.~Zadrozny and C.~Elkan, ``Transforming classifier scores into accurate multiclass probability estimates,'' in \emph{Proc.\ ACM SIGKDD}, 2002, pp.~694--699.
+\bibitem{hoerl1970} A.~E.~Hoerl and R.~W.~Kennard, ``Ridge regression: Biased estimation for nonorthogonal problems,'' \emph{Technometrics}, vol.~12, no.~1, pp.~55--67, 1970.
+\bibitem{tibshirani1996} R.~Tibshirani, ``Regression shrinkage and selection via the lasso,'' \emph{J.\ Roy.\ Statist.\ Soc.\ B}, vol.~58, no.~1, pp.~267--288, 1996.
+\bibitem{smola2004} A.~J.~Smola and B.~Sch{\"o}lkopf, ``A tutorial on support vector regression,'' \emph{Statist.\ Comput.}, vol.~14, no.~3, pp.~199--222, 2004.
+\bibitem{cortes1995} C.~Cortes and V.~Vapnik, ``Support-vector networks,'' \emph{Mach.\ Learn.}, vol.~20, no.~3, pp.~273--297, 1995.
+\bibitem{breiman2001} L.~Breiman, ``Random forests,'' \emph{Mach.\ Learn.}, vol.~45, no.~1, pp.~5--32, 2001.
+\bibitem{friedman2001} J.~H.~Friedman, ``Greedy function approximation: A gradient boosting machine,'' \emph{Ann.\ Statist.}, vol.~29, no.~5, pp.~1189--1232, 2001.
+\bibitem{niculescu2005} A.~Niculescu-Mizil and R.~Caruana, ``Predicting good probabilities with supervised learning,'' in \emph{Proc.\ ICML}, 2005, pp.~625--632.
+\bibitem{duda2001} R.~O.~Duda, P.~E.~Hart, and D.~G.~Stork, \emph{Pattern Classification}, 2nd ed. New York: Wiley, 2001.
+\bibitem{elkan2001} C.~Elkan, ``The foundations of cost-sensitive learning,'' in \emph{Proc.\ IJCAI}, 2001, pp.~973--978.
+\bibitem{varma2006} S.~Varma and R.~Simon, ``Bias in error estimation when using cross-validation for model selection,'' \emph{BMC Bioinformatics}, vol.~7, art.~91, 2006.
+\bibitem{nadeau2003} C.~Nadeau and Y.~Bengio, ``Inference for the generalization error,'' \emph{Mach.\ Learn.}, vol.~52, no.~3, pp.~239--281, 2003.
+\end{thebibliography}
+
+% =================== APPENDIX ===================
+\clearpage
+\section*{Appendix}
+\addcontentsline{toc}{section}{Appendix}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\setcounter{subsection}{0}
+\singlespacing
+
+\subsection{Tuned Hyperparameters}
+\label{app:hp}
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Hyperparameter grids and the values selected on the full training split.}
+\label{tab:hp}
+\begin{tabular}{llp{2.1in}p{1.7in}}
+\toprule
+\textbf{Task} & \textbf{Model} & \textbf{Grid} & \textbf{Selected} \\
+\midrule
+Regression & Ridge & $\alpha$: 11 values, $10^{-2}$--$10^{3}$ & $\alpha=31.6$ \\
+ & Lasso & $\alpha$: 9 values, $10^{-5}$--$10^{-1}$ & $\alpha=3.2\times10^{-4}$ \\
+ & SVR (RBF) & $C\in\{0.1,0.3,1,3\}$; $\varepsilon\in\{0.01,0.03\}$; $\gamma\in\{\text{scale},0.01\}$ & $C=0.3$, $\varepsilon=0.01$, $\gamma=0.01$ \\
+ & Random forest & max features $\{0.33,0.6,1.0\}$; min leaf $\{1,3,8\}$ & 0.6; 1 \\
+ & Grad.\ boosting & lr $\{0.03,0.08\}$; leaves $\{8,20\}$; min leaf $\{10,30\}$; $\ell_2\in\{0,1\}$ & lr 0.03; 20; 10; 0 \\
+ & MLP & layers $\{(32),(64,32)\}$; $\alpha\in\{10^{-3},10^{-2},10^{-1}\}$ & $(64,32)$; 0.1 \\
+\midrule
+Classification & Logistic reg. & $C$: 11 values, $10^{-3}$--$10^{2}$ & $C=0.32$ \\
+ & SVM (RBF) & $C\in\{0.3,1,3,10\}$; $\gamma\in\{\text{scale},0.01\}$ & $C=3$, $\gamma=0.01$ \\
+ & Random forest & as above & 0.33; 3 \\
+ & \textbf{Grad.\ boosting} & as above & lr 0.08; 20 leaves; min leaf 10; $\ell_2=1$ \\
+ & MLP & $\{(32),(64,32)\}$; $\alpha$ as above & $(32)$; 0.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All forests use 200 trees and boosting uses 400 iterations without early stopping; the random seed is 42 throughout. The final configuration is stored in \texttt{results/final\_config.json}: isotonic calibration with 5 folds, cost ratio 3, threshold 0.25, at-risk cut-off 0.6734.
+
+\subsection{Code: Preprocessing Pipeline}
+
+\begin{lstlisting}
+def make_preprocessor(features=None, scale=True):
+    """Median imputation with missing-value indicators, log of skewed
+    columns, optional standardization, and one-hot encoding."""
+    features = C.FEATURES if features is None else list(features)
+    numeric = [c for c in features if c in C.NUMERIC]
+    skewed = [c for c in numeric if c in C.SKEWED] if scale else []
+    plain = [c for c in numeric if c not in skewed]
+    categorical = [c for c in features if c in C.CATEGORICAL]
+
+    def numeric_pipe(log):
+        steps = [("impute", SimpleImputer(strategy="median", add_indicator=True))]
+        if log:
+            steps.append(("log", FunctionTransformer(np.log1p)))
+        if scale:
+            steps.append(("scale", StandardScaler()))
+        return Pipeline(steps)
+
+    transformers = []
+    if plain:
+        transformers.append(("num", numeric_pipe(False), plain))
+    if skewed:
+        transformers.append(("log", numeric_pipe(True), skewed))
+    if categorical:
+        transformers.append(("cat", Pipeline([
+            ("impute", SimpleImputer(strategy="most_frequent")),
+            ("onehot", OneHotEncoder(handle_unknown="ignore"))]), categorical))
+    return ColumnTransformer(transformers, sparse_threshold=0)
+\end{lstlisting}
+
+\subsection{Code: Nested Cross-Validation}
+
+\begin{lstlisting}
+for name, (_, _, grid) in candidates(task).items():
+    search = GridSearchCV(build(task, name), grid, cv=inner,
+                          scoring=inner_metric, n_jobs=1)
+    # Outer loop: tuning is repeated inside every outer training fold.
+    scores = cross_validate(search, X, y, cv=outer_cv(task, repeats),
+                            scoring=scoring, n_jobs=-1)
+    # Final hyperparameters: one more search on the full training split.
+    final = GridSearchCV(build(task, name), grid, cv=KFold(5, shuffle=True,
+                         random_state=C.SEED), scoring=inner_metric,
+                         n_jobs=-1).fit(X, y)
+\end{lstlisting}
+
+\subsection{Code: Calibration and Bayes Decision Rule}
+
+\begin{lstlisting}
+def bayes_threshold(ratio):
+    """Flag when p > C_FP / (C_FP + C_FN), with C_FP = 1 and C_FN = ratio."""
+    return 1.0 / (1.0 + ratio)
+
+def expected_cost(y, p, threshold, ratio):
+    flag = p > threshold
+    fp = np.sum(flag & (y == 0))
+    fn = np.sum(~flag & (y == 1))
+    return (fp + ratio * fn) / len(y)
+
+def calibrated(best, features=None):
+    c = best["classification"]["chosen"]
+    base = build("classification", c,
+                 best["classification"]["params"][c], features)
+    return CalibratedClassifierCV(base, method="isotonic", cv=5)
+\end{lstlisting}
+
+\subsection{Code: Corrected Resampled $t$-test}
+
+\begin{lstlisting}
+def corrected_t(diff, n_train, n_test):
+    k = len(diff)
+    var = diff.var(ddof=1) * (1 / k + n_test / n_train)
+    t = diff.mean() / np.sqrt(var)
+    return t, 2 * stats.t.sf(abs(t), k - 1)
+\end{lstlisting}
+
+\subsection{Reproducibility}
+
+The full code, cleaned cohort, results, and website are in the project repository. After \texttt{pip install -r requirements.txt}, \texttt{python -m src.run\_all --skip-clean} regenerates all tables and figures (about 25 minutes on 8 cores), \texttt{python -m src.significance} recomputes Table~\ref{tab:sig}, \texttt{python -m pytest} runs the 21 tests, and \texttt{python -m app.server} starts the website at \texttt{http://127.0.0.1:5000}.
+
+\end{document}
